@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Log in · Eval Board{% endblock %}
+{% block content %}
+<div class="narrow">
+<h1>Log in</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/login" class="form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Username or email <input name="login" value="{{ login or '' }}" required autocomplete="username"></label>
+  <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+  <button class="btn">Log in</button>
+</form>
+<p class="meta">No account? <a href="/register">Sign up</a>.</p>
+</div>
+{% endblock %}

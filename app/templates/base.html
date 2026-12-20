@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Eval Board{% endblock %}</title>
+  <meta name="description" content="Verifiable engineering benchmarks for AI models: upload answers, get them graded, compare on a leaderboard.">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">eval<span>/</span>board</a>
+  <nav>
+    {% for b in benchmarks.values() %}<a href="/b/{{ b.slug }}">{{ b.name }}</a>{% endfor %}
+    <a href="/api">API</a>
+    {% if user %}
+      <a href="/account">{{ user.username }}</a>
+      <form method="post" action="/logout" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="link">Log out</button>
+      </form>
+    {% else %}
+      <a href="/login">Log in</a>
+      <a class="btn small" href="/register">Sign up</a>
+    {% endif %}
+  </nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>
+  Open source · <a href="https://github.com/tunassahin/eval-board">GitHub</a> ·
+  built by <a href="https://tunasahin.com">Tuna Şahin</a>
+</footer>
+</body>
+</html>

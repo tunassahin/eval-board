@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}API · Eval Board{% endblock %}
+{% block content %}
+<h1>API</h1>
+<p class="lead">Everything the web pages do is available as JSON. Create a key on your
+  <a href="/account">account page</a> and send it as a bearer token. The interactive
+  reference is at <a href="/api/docs">/api/docs</a>.</p>
+
+<h2>Submit a run</h2>
+<pre><code>curl -X POST {{ request.base_url }}api/v1/benchmarks/engineering-mech-v1/submissions \
+  -H "Authorization: Bearer $EVALBOARD_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "my-model", "public": false,
+       "answers": {"bolt-torque-m12": 91.0, "beam-01": [9.17, 22.92]}}'</code></pre>
+<p>The response holds the overall score, the score per group, derived metrics such as
+  the perturbation gap, and pass/fail for every task. Missing tasks count as wrong.</p>
+
+<h2>Python</h2>
+<pre><code>import json, os, urllib.request
+
+def submit(answers, model, public=False,
+           base="{{ request.base_url }}", bench="engineering-mech-v1"):
+    req = urllib.request.Request(
+        f"{base}api/v1/benchmarks/{bench}/submissions",
+        data=json.dumps({"model": model, "answers": answers, "public": public}).encode(),
+        headers={"Authorization": f"Bearer {os.environ['EVALBOARD_KEY']}",
+                 "Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        return json.load(r)</code></pre>
+
+<h2>Endpoints</h2>
+<table class="results">
+  <tbody>
+  <tr><td class="mono">GET /api/v1/benchmarks</td><td>list benchmarks</td></tr>
+  <tr><td class="mono">GET /api/v1/benchmarks/{slug}</td><td>tasks and prompts (no answers)</td></tr>
+  <tr><td class="mono">GET /api/v1/benchmarks/{slug}/leaderboard</td><td>best public run per model</td></tr>
+  <tr><td class="mono">POST /api/v1/benchmarks/{slug}/submissions</td><td>grade and store a run (key required)</td></tr>
+  <tr><td class="mono">GET /api/v1/submissions/{id}</td><td>a public run, or your own private one with your key</td></tr>
+  </tbody>
+</table>
+<p class="meta">Limits: {{ request.app.state.settings.submissions_per_hour }} submissions per hour per account, 5 active keys, 1 MB per upload.</p>
+{% endblock %}

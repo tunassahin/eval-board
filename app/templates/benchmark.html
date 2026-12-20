@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ bench.name }} · Eval Board{% endblock %}
+{% block content %}
+<h1>{{ bench.name }} <span class="tag">v{{ bench.version }}</span></h1>
+<p class="lead">{{ bench.description }}</p>
+<p class="meta">Source: {{ bench.source }}</p>
+<p>
+  <a class="btn" href="/b/{{ bench.slug }}/prompts.jsonl">Download prompts (JSONL)</a>
+  {% if user %}<a class="btn ghost" href="/account#upload">Submit a run</a>{% endif %}
+</p>
+{% if bench.public_answers %}
+<p class="note">This benchmark is fully open: its reference answers are published in the
+  source repository so each one can be audited. Treat its leaderboard as a
+  demonstration, not a contamination-free test. Held-out benchmarks are loaded from a
+  private folder and never published.</p>
+{% endif %}
+
+<h2>Leaderboard</h2>
+{% if board %}
+<div class="scroll">
+<table class="board">
+  <thead><tr><th>#</th><th>Model</th><th>Submitted by</th><th class="num">Overall</th>
+    {% for g in bench.groups %}<th class="num">{{ g }}</th>{% endfor %}
+    {% for d in bench.derived %}<th class="num" title="{{ d.help }}">{{ d.name|replace("_", " ") }}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for s in board %}
+  <tr>
+    <td>{{ loop.index }}</td>
+    <td><a href="/s/{{ s.id }}">{{ s.model_name }}</a></td>
+    <td>{{ s.user.username }}</td>
+    <td class="num strong">{{ s.overall|pct }}</td>
+    {% for g in bench.groups %}<td class="num">{{ s.scores.get(g)|pct }}</td>{% endfor %}
+    {% for d in bench.derived %}<td class="num">{{ s.scores.get(d.name)|signed_pct }}</td>{% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% for d in bench.derived %}<p class="meta"><b>{{ d.name|replace("_", " ") }}</b>: {{ d.help }}. A large positive gap means the model scores well on familiar inputs but not on changed ones.</p>{% endfor %}
+{% else %}
+<p class="empty">No public runs yet.</p>
+{% endif %}
+
+<h2>Tasks</h2>
+<div class="tasks">
+{% for i in bench.items %}
+<details class="task">
+  <summary><code>{{ i.id }}</code> <span class="tag">{{ i.group }}</span> <span class="meta">{{ i.topic }}</span></summary>
+  <p>{{ i.prompt }}</p>
+  {% if i.image %}<img src="/b/{{ bench.slug }}/{{ i.image }}" alt="Beam sketch for {{ i.id }}" loading="lazy">{% endif %}
+  <p class="meta">Answer: {{ i.answer|length }} number{{ "s" if i.answer|length > 1 }} ({{ i.units|join(", ") }}), tolerance ±{{ (i.rel_tol * 100)|round(1) }} %</p>
+</details>
+{% endfor %}
+</div>
+{% endblock %}

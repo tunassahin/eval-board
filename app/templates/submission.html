@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ sub.model_name }} · Eval Board{% endblock %}
+{% block content %}
+<p class="meta"><a href="/b/{{ sub.benchmark_slug }}">{{ bench.name if bench else sub.benchmark_slug }}</a> · v{{ sub.benchmark_version }}</p>
+<h1>{{ sub.model_name }}</h1>
+<p class="meta">Run #{{ sub.id }} by {{ sub.user.username }} · {{ sub.created_at.strftime("%Y-%m-%d %H:%M") }} UTC ·
+  via {{ sub.via }} · {{ "public" if sub.is_public else "private (only you can see this)" }}</p>
+{% if sub.notes %}<p class="note">{{ sub.notes }}</p>{% endif %}
+
+<div class="scores">
+  <div class="score big"><span>Overall</span><b>{{ sub.overall|pct }}</b></div>
+  {% for g, v in sub.scores.items() %}
+  <div class="score"><span>{{ g|replace("_", " ") }}</span>
+    <b>{% if bench and g in bench.groups %}{{ v|pct }}{% else %}{{ v|signed_pct }}{% endif %}</b></div>
+  {% endfor %}
+</div>
+
+<h2>Per task</h2>
+<p class="meta">Pass/fail only: reference answers are not shown, so a report cannot be used to fill in the next run.</p>
+<table class="results">
+  <thead><tr><th>Task</th><th>Group</th><th>Your answer</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for r in sub.results %}
+  <tr>
+    <td><code>{{ r.id }}</code></td>
+    <td>{{ r.group }}</td>
+    <td class="mono">{% if r.got is not none %}{{ r.got|join(", ") }}{% elif r.answered %}invalid{% else %}missing{% endif %}</td>
+    <td>{% if r.correct %}<span class="pass">PASS</span>{% else %}<span class="fail">FAIL</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

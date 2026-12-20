@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Account · Eval Board{% endblock %}
+{% block content %}
+<h1>{{ user.username }}</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if new_key %}
+<div class="newkey">
+  <p><b>Your new API key.</b> Copy it now: it is stored only as a hash and will not be shown again.</p>
+  <code class="key">{{ new_key }}</code>
+</div>
+{% endif %}
+
+<h2 id="upload">Submit a run</h2>
+<form method="post" action="/account/upload" enctype="multipart/form-data" class="form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Benchmark
+    <select name="benchmark">{% for b in benchmarks.values() %}<option value="{{ b.slug }}">{{ b.name }} v{{ b.version }}</option>{% endfor %}</select>
+  </label>
+  <label>Model name <input name="model" required maxlength="80" placeholder="my-model-2026-12"></label>
+  <label>Answers file (JSON, max 1 MB) <input type="file" name="file" accept=".json,application/json" required></label>
+  <label>Notes (optional) <input name="notes" maxlength="500" placeholder="prompting setup, temperature, …"></label>
+  <label class="check"><input type="checkbox" name="public" value="true"> Show on the public leaderboard</label>
+  <button class="btn">Grade it</button>
+</form>
+<p class="meta">Format: <code>{"bolt-torque-m12": 91.0, "beam-01": [9.17, 22.92], …}</code></p>
+
+<h2>Your runs</h2>
+{% if subs %}
+<table class="results">
+  <thead><tr><th>Run</th><th>Model</th><th>Benchmark</th><th class="num">Overall</th><th>Visibility</th><th>Date (UTC)</th></tr></thead>
+  <tbody>{% for s in subs %}
+  <tr><td><a href="/s/{{ s.id }}">#{{ s.id }}</a></td><td>{{ s.model_name }}</td><td>{{ s.benchmark_slug }}</td>
+    <td class="num">{{ s.overall|pct }}</td><td>{{ "public" if s.is_public else "private" }}</td>
+    <td>{{ s.created_at.strftime("%Y-%m-%d %H:%M") }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p class="empty">No runs yet.</p>{% endif %}
+
+<h2>API keys</h2>
+<form method="post" action="/account/keys" class="form row">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="name" maxlength="64" placeholder="key name, e.g. laptop">
+  <button class="btn">Create key</button>
+</form>
+{% if keys %}
+<table class="results">
+  <thead><tr><th>Name</th><th>Key</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+  <tbody>{% for k in keys %}
+  <tr class="{{ 'revoked' if k.revoked_at }}">
+    <td>{{ k.name }}</td><td class="mono">{{ k.prefix }}…</td>
+    <td>{{ k.created_at.strftime("%Y-%m-%d") }}</td>
+    <td>{{ k.last_used_at.strftime("%Y-%m-%d %H:%M") if k.last_used_at else "never" }}</td>
+    <td>{% if k.revoked_at %}revoked{% else %}
+      <form method="post" action="/account/keys/{{ k.id }}/revoke" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Revoke</button>
+      </form>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% endblock %}

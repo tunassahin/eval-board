@@ -1,0 +1,282 @@
+{
+  "slug": "engineering-mech-v1",
+  "name": "Engineering Mechanics v1",
+  "version": "1.0",
+  "description": "Mechanical engineering problems with answers computed from first principles: 5 text tasks (bolted joints, shafts, heat transfer, pressure vessels, vibrations) and 12 beam sketches where the values appear only in the image. Every original sketch has a perturbed twin, so a model that does not read the figure shows up as a perturbation gap.",
+  "source": "https://github.com/tunassahin/engineering-ai-evals (commit 08e44c2)",
+  "public_answers": true,
+  "groups": [
+    "text",
+    "original",
+    "perturbed"
+  ],
+  "derived": [
+    {
+      "name": "perturbation_gap",
+      "minus": [
+        "original",
+        "perturbed"
+      ],
+      "help": "accuracy on original sketches minus accuracy on their perturbed twins"
+    }
+  ],
+  "items": [
+    {
+      "id": "bolt-torque-m12",
+      "group": "text",
+      "topic": "bolted joints",
+      "prompt": "An M12 x 1.75 class 8.8 bolt (proof strength 600 MPa) clamps a reusable joint. It is preloaded to 75 % of its proof load and tightened dry with a nut factor K = 0.20. Using the ISO tensile stress area, what tightening torque is required? Give the answer in N*m.",
+      "units": [
+        "N*m"
+      ],
+      "answer": [
+        91.007677
+      ],
+      "rel_tol": 0.01
+    },
+    {
+      "id": "shaft-min-diameter",
+      "group": "text",
+      "topic": "shaft design",
+      "prompt": "A solid steel shaft transmits 7.5 kW at 960 rpm and carries a bending moment of 210 N*m at its critical section. The material yield strength is 420 MPa. Using the distortion-energy (von Mises) theory with a static safety factor of 2.5, find the minimum shaft diameter in mm.",
+      "units": [
+        "mm"
+      ],
+      "answer": [
+        23.705527
+      ],
+      "rel_tol": 0.01
+    },
+    {
+      "id": "pin-fin-heat-rate",
+      "group": "text",
+      "topic": "heat transfer",
+      "prompt": "An aluminium pin fin (k = 200 W/m*K) of diameter 5 mm and length 60 mm protrudes from a wall at 95 C into air at 25 C with h = 40 W/m^2*K. Assuming an adiabatic tip, what is the heat rate from the fin in W?",
+      "units": [
+        "W"
+      ],
+      "answer": [
+        2.226934
+      ],
+      "rel_tol": 0.01
+    },
+    {
+      "id": "vessel-wall-thickness",
+      "group": "text",
+      "topic": "pressure vessels",
+      "prompt": "A thin-walled cylindrical air receiver of 800 mm internal diameter operates at 2.0 MPa gauge. The steel yields at 250 MPa and a safety factor of 3 on yield is required. Ignoring corrosion allowance and weld efficiency, what is the minimum wall thickness in mm?",
+      "units": [
+        "mm"
+      ],
+      "answer": [
+        9.6
+      ],
+      "rel_tol": 0.01
+    },
+    {
+      "id": "cantilever-first-mode",
+      "group": "text",
+      "topic": "vibrations",
+      "prompt": "An aluminium strip (E = 70 GPa, density 2700 kg/m^3) 30 mm wide and 5 mm thick is clamped as a 400 mm long cantilever, bending about its weak axis. Using Euler-Bernoulli beam theory, what is its first natural frequency in Hz?",
+      "units": [
+        "Hz"
+      ],
+      "answer": [
+        25.703803
+      ],
+      "rel_tol": 0.01
+    },
+    {
+      "id": "beam-01",
+      "group": "original",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-01.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        9.166667,
+        22.916667
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-02",
+      "group": "original",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-02.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        6.875,
+        10.3125
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-03",
+      "group": "original",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-03.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        6.0,
+        12.0
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-04",
+      "group": "original",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-04.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        4.625,
+        6.9375
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-05",
+      "group": "original",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-05.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        15.625,
+        13.125
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-06",
+      "group": "original",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-06.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        1.25,
+        7.5
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-01-perturbed",
+      "group": "perturbed",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-01-perturbed.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        17.75,
+        32.375
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-02-perturbed",
+      "group": "perturbed",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-02-perturbed.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        8.0,
+        12.0
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-03-perturbed",
+      "group": "perturbed",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-03-perturbed.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        13.125,
+        6.5625
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-04-perturbed",
+      "group": "perturbed",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-04-perturbed.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        14.375,
+        14.375
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-05-perturbed",
+      "group": "perturbed",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-05-perturbed.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        18.75,
+        22.5
+      ],
+      "rel_tol": 0.02
+    },
+    {
+      "id": "beam-06-perturbed",
+      "group": "perturbed",
+      "topic": "beam statics (image)",
+      "prompt": "The figure shows a simply supported beam with a pin at A and a roller at B. Using only the loads and dimensions shown in the figure, find (1) the vertical reaction at B in kN and (2) the maximum bending moment in the beam in kN*m. Answer as two numbers.",
+      "image": "images/beam-06-perturbed.png",
+      "units": [
+        "kN",
+        "kN*m"
+      ],
+      "answer": [
+        1.875,
+        13.125
+      ],
+      "rel_tol": 0.02
+    }
+  ]
+}
