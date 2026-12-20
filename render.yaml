@@ -1,9 +1,12 @@
-# One-click deploy on Render: a Docker web service plus a free PostgreSQL database.
+# Render Blueprint: the web service. The database is an external PostgreSQL
+# (e.g. Neon's free tier, which does not expire); paste its connection string
+# as DATABASE_URL when Render asks for it.
 services:
   - type: web
     name: eval-board
     runtime: docker
     plan: free
+    region: frankfurt
     healthCheckPath: /healthz
     envVars:
       - key: SECRET_KEY
@@ -11,9 +14,4 @@ services:
       - key: SECURE_COOKIES
         value: "1"
       - key: DATABASE_URL
-        fromDatabase:
-          name: eval-board-db
-          property: connectionString
-databases:
-  - name: eval-board-db
-    plan: free
+        sync: false

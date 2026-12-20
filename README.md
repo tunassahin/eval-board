@@ -36,7 +36,7 @@ pytest -q
 SQLite is used by default. Set `DATABASE_URL` for PostgreSQL. Other settings: `SECRET_KEY` (required in production), `SECURE_COOKIES=1` behind HTTPS, `SUBMISSIONS_PER_HOUR`, `BENCHMARKS_DIR`.
 
 **Docker:** `docker build -t eval-board . && docker run -p 8000:8000 -e SECRET_KEY=change-me eval-board`
-**Render:** [`render.yaml`](render.yaml) describes the web service plus a PostgreSQL database.
+**Render:** [`render.yaml`](render.yaml) describes the web service; `DATABASE_URL` points at an external PostgreSQL (Neon free tier in the live demo).
 
 ## API in one call
 
