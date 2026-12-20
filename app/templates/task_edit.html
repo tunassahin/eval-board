@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{% if task %}Edit {{ task.item_id }}{% else %}New task{% endif %} · {{ org.name }} · Eval Board{% endblock %}
+{% block content %}
+<p class="meta"><a href="/orgs">Teams</a> / <a href="/o/{{ org.slug }}">{{ org.slug }}</a> /
+  <a href="/o/{{ org.slug }}/tasks">tasks</a> / {% if task %}<a href="/o/{{ org.slug }}/tasks/{{ task.id }}">{{ task.item_id }}</a> / edit{% else %}new{% endif %}</p>
+<h1>{% if task %}Edit {{ task.item_id }}{% else %}Write a task{% endif %}</h1>
+{% if task and task.status == "published" %}<p class="note">This task is published. Saving an edit makes it a draft again; the benchmark keeps the reviewed version until the new one is approved and published.</p>{% endif %}
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="{% if task %}/o/{{ org.slug }}/tasks/{{ task.id }}/edit{% else %}/o/{{ org.slug }}/tasks/new{% endif %}" class="form wide">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="cols">
+    <label>Benchmark
+      <input name="bench_slug" required maxlength="32" list="benches" value="{{ f.bench_slug or '' }}" placeholder="bolts-heldout"
+             {% if task and task.status == "published" %}readonly{% endif %}>
+      <datalist id="benches">{% for b in benches %}<option value="{{ b.local_slug }}">{% endfor %}</datalist>
+      <span class="hint">An existing team benchmark, or a new name: publishing creates it.</span></label>
+    <label>Task id
+      <input name="item_id" required maxlength="64" value="{{ f.item_id or '' }}" placeholder="m12-torque"
+             {% if task and task.status == "published" %}readonly{% endif %}></label>
+    <label>Group <input name="group" maxlength="32" value="{{ f.group or 'text' }}"></label>
+    <label>Topic <input name="topic" maxlength="64" value="{{ f.topic or '' }}" placeholder="bolts"></label>
+  </div>
+  <label>Prompt (what the model sees)
+    <textarea name="prompt" required rows="7" maxlength="6000" placeholder="An M12 class 8.8 bolt is tightened to 75 % of its proof load… Give the tightening torque in N·m.">{{ f.prompt or '' }}</textarea></label>
+  <div class="cols">
+    <label>Answer <input name="answer" required value="{{ f.answer or '' }}" placeholder="91.0  or  16.6, 25.9">
+      <span class="hint">Numbers separated by commas.</span></label>
+    <label>Units <input name="units" value="{{ f.units or '' }}" placeholder="N·m">
+      <span class="hint">One per answer.</span></label>
+    <label>Tolerance (%) <input name="tol_pct" inputmode="decimal" value="{{ f.tol_pct or '1' }}"></label>
+  </div>
+  <label>Calculation (checked on the server; reviewers see it, models never do)
+    <textarea name="calculation" rows="10" class="code" spellcheck="false" placeholder="d = 12e-3      # m
+F = 0.75 * 600e6 * 84.3e-6   # N, 75 % of proof load
+K = 0.2
+answer = K * F * d">{{ f.calculation or '' }}</textarea>
+    <span class="hint">One <code>name = expression</code> per line, ending with <code>answer = …</code> (a list for several answers).
+      Numbers, + − × ÷ **, <code>pi</code>, <code>g</code>, and sqrt, cbrt, exp, log, log10, sin, cos, tan, asin, acos, atan, atan2, radians, degrees, hypot, abs, min, max.
+      It must give your answer to within a quarter of the tolerance.</span></label>
+  <label>Note to the reviewer (optional)
+    <textarea name="notes" rows="3" maxlength="2000" placeholder="Source of the data, assumptions, what to look at.">{{ f.notes or '' }}</textarea></label>
+  <button class="btn">Save</button>
+</form>
+{% endblock %}

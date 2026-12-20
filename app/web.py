@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import orgs, services
+from . import orgs, services, tasks
 from .api import get_db, lookup
 from .benchmarks import Benchmark
 from .models import ApiKey, Submission, User
@@ -277,7 +277,8 @@ def team_page(slug: str, request: Request, user: CurrentUser, db: DB):
                   invites=orgs.open_invites(db, org) if me.role == "owner" else [],
                   invite_link=public_base(request) + "join/" + token if token else None,
                   error=request.session.pop("error", None),
-                  ok=request.session.pop("ok", None), limits=orgs)
+                  ok=request.session.pop("ok", None), limits=orgs,
+                  queue=tasks.review_queue(db, org, me))
 
 
 def team_action(request: Request, user: User | None, db: Session, slug: str,
@@ -382,3 +383,178 @@ def join(token: str, request: Request, user: CurrentUser, db: DB,
     except services.ServiceError as e:
         raise HTTPException(e.status, e.message) from None
     return team_page_redirect(org.slug)
+
+
+# --- task authoring and review ---------------------------------------------------
+
+TASK_FIELDS = ("bench_slug", "item_id", "group", "topic", "prompt", "answer", "units",
+               "tol_pct", "calculation", "notes")
+
+
+def task_form(t) -> dict[str, str]:
+    """The edit form's fields for an existing task."""
+    return {"bench_slug": t.bench_slug, "item_id": t.item_id, "group": t.group,
+            "topic": t.topic, "prompt": t.prompt,
+            "answer": ", ".join(f"{a:g}" for a in t.answer),
+            "units": ", ".join(t.units) if any(t.units) else "",
+            "tol_pct": f"{100 * t.rel_tol:g}", "calculation": t.calculation,
+            "notes": t.notes}
+
+
+async def read_form(request: Request) -> dict[str, str]:
+    form = await request.form()
+    return {k: v for k, v in form.items() if isinstance(v, str)}
+
+
+def team_member(request: Request, user: User | None, db: Session, slug: str):
+    user = require_user(user)
+    org, me = team_or_404(db, slug, user)
+    return user, org, me
+
+
+def task_or_404(db: Session, org, me, task_id: int):
+    try:
+        return tasks.get(db, org, me, task_id)
+    except services.ServiceError as e:
+        raise HTTPException(404, e.message) from None
+
+
+@router.get("/o/{slug}/tasks")
+def task_list(slug: str, request: Request, user: CurrentUser, db: DB, status: str = ""):
+    user, org, me = team_member(request, user, db, slug)
+    status = status if status in tasks.STATE_LABELS else ""
+    return render(request, "tasks.html", user, org=org, me=me, state=status,
+                  rows=tasks.visible(db, org, me, status or None),
+                  queue=tasks.review_queue(db, org, me),
+                  ready=tasks.ready_to_publish(db, org) if me.role == "owner" else {},
+                  versions={b.local_slug: b.version for b in orgs.benchmarks_of(db, org)},
+                  labels=tasks.STATE_LABELS, reviewer=tasks.can_review(me),
+                  error=request.session.pop("error", None),
+                  ok=request.session.pop("ok", None))
+
+
+@router.get("/o/{slug}/tasks/new")
+def new_task_form(slug: str, request: Request, user: CurrentUser, db: DB, bench: str = ""):
+    user, org, me = team_member(request, user, db, slug)
+    return render(request, "task_edit.html", user, org=org, me=me, task=None,
+                  f={"bench_slug": bench, "group": "text", "tol_pct": "1"},
+                  benches=orgs.benchmarks_of(db, org))
+
+
+@router.post("/o/{slug}/tasks/new")
+async def new_task(slug: str, request: Request, user: CurrentUser, db: DB):
+    user, org, me = team_member(request, user, db, slug)
+    f = await read_form(request)
+    check_csrf(request, f.get("csrf", ""))
+    try:
+        t = tasks.create(db, org, me, tasks.parse_form(f))
+    except services.ServiceError as e:
+        return render(request, "task_edit.html", user, 400, org=org, me=me, task=None,
+                      f=f, error=e.message, benches=orgs.benchmarks_of(db, org))
+    flash(request, "Saved as a draft.", "ok")
+    return RedirectResponse(f"/o/{slug}/tasks/{t.id}", 303)
+
+
+@router.get("/o/{slug}/tasks/{task_id}")
+def task_page(slug: str, task_id: int, request: Request, user: CurrentUser, db: DB):
+    user, org, me = team_member(request, user, db, slug)
+    t = task_or_404(db, org, me, task_id)
+    return render(request, "task.html", user, org=org, me=me, t=t, check=tasks.check(t),
+                  labels=tasks.STATE_LABELS, reviewer=tasks.can_review(me),
+                  editable=t.status in tasks.EDITABLE,
+                  error=request.session.pop("error", None),
+                  ok=request.session.pop("ok", None))
+
+
+@router.get("/o/{slug}/tasks/{task_id}/edit")
+def edit_task_form(slug: str, task_id: int, request: Request, user: CurrentUser, db: DB):
+    user, org, me = team_member(request, user, db, slug)
+    t = task_or_404(db, org, me, task_id)
+    if t.author_id != me.user_id or t.status not in tasks.EDITABLE:
+        return RedirectResponse(f"/o/{slug}/tasks/{t.id}", 303)
+    return render(request, "task_edit.html", user, org=org, me=me, task=t, f=task_form(t),
+                  benches=orgs.benchmarks_of(db, org))
+
+
+@router.post("/o/{slug}/tasks/{task_id}/edit")
+async def edit_task(slug: str, task_id: int, request: Request, user: CurrentUser, db: DB):
+    user, org, me = team_member(request, user, db, slug)
+    t = task_or_404(db, org, me, task_id)
+    f = await read_form(request)
+    check_csrf(request, f.get("csrf", ""))
+    try:
+        tasks.update(db, org, me, t, tasks.parse_form(f))
+    except services.ServiceError as e:
+        db.rollback()
+        return render(request, "task_edit.html", user, 400, org=org, me=me, task=t, f=f,
+                      error=e.message, benches=orgs.benchmarks_of(db, org))
+    flash(request, "Saved.", "ok")
+    return RedirectResponse(f"/o/{slug}/tasks/{t.id}", 303)
+
+
+def task_step(request: Request, user, db: Session, slug: str, task_id: int, csrf: str,
+              action, done: str) -> RedirectResponse:
+    user, org, me = team_member(request, user, db, slug)
+    check_csrf(request, csrf)
+    t = task_or_404(db, org, me, task_id)
+    try:
+        action(org, me, t)
+    except services.ServiceError as e:
+        db.rollback()
+        flash(request, e.message)
+        return RedirectResponse(f"/o/{slug}/tasks/{task_id}", 303)
+    flash(request, done, "ok")
+    return RedirectResponse(f"/o/{slug}/tasks/{task_id}", 303)
+
+
+@router.post("/o/{slug}/tasks/{task_id}/submit")
+def submit_task(slug: str, task_id: int, request: Request, user: CurrentUser, db: DB,
+                csrf: Annotated[str, Form()]):
+    return task_step(request, user, db, slug, task_id, csrf,
+                     lambda org, me, t: tasks.submit(db, org, me, t), "Sent to review.")
+
+
+@router.post("/o/{slug}/tasks/{task_id}/withdraw")
+def withdraw_task(slug: str, task_id: int, request: Request, user: CurrentUser, db: DB,
+                  csrf: Annotated[str, Form()]):
+    return task_step(request, user, db, slug, task_id, csrf,
+                     lambda org, me, t: tasks.withdraw(db, org, me, t),
+                     "Withdrawn. It is a draft again.")
+
+
+@router.post("/o/{slug}/tasks/{task_id}/review")
+def review_task(slug: str, task_id: int, request: Request, user: CurrentUser, db: DB,
+                decision: Annotated[str, Form()], csrf: Annotated[str, Form()],
+                comment: Annotated[str, Form()] = ""):
+    done = "Approved." if decision == "approve" else "Sent back to the author."
+    return task_step(request, user, db, slug, task_id, csrf,
+                     lambda org, me, t: tasks.review(db, org, me, t, decision, comment), done)
+
+
+@router.post("/o/{slug}/tasks/{task_id}/delete")
+def delete_task(slug: str, task_id: int, request: Request, user: CurrentUser, db: DB,
+                csrf: Annotated[str, Form()]):
+    user, org, me = team_member(request, user, db, slug)
+    check_csrf(request, csrf)
+    t = task_or_404(db, org, me, task_id)
+    try:
+        tasks.delete(db, org, me, t)
+    except services.ServiceError as e:
+        flash(request, e.message)
+        return RedirectResponse(f"/o/{slug}/tasks/{task_id}", 303)
+    flash(request, "Task deleted.", "ok")
+    return RedirectResponse(f"/o/{slug}/tasks", 303)
+
+
+@router.post("/o/{slug}/tasks/publish")
+def publish_tasks(slug: str, request: Request, user: CurrentUser, db: DB,
+                  bench: Annotated[str, Form()], csrf: Annotated[str, Form()]):
+    user, org, me = team_member(request, user, db, slug)
+    check_csrf(request, csrf)
+    try:
+        version, n = tasks.publish(db, org, me, bench)
+    except services.ServiceError as e:
+        flash(request, e.message)
+    else:
+        flash(request, f"Published {n} task{'s' if n != 1 else ''} to {bench} v{version}.", "ok")
+    return RedirectResponse(f"/o/{slug}/tasks", 303)

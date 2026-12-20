@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Tasks · {{ org.name }} · Eval Board{% endblock %}
+{% block content %}
+<p class="meta"><a href="/orgs">Teams</a> / <a href="/o/{{ org.slug }}">{{ org.slug }}</a> / tasks</p>
+<h1>Tasks <span class="tag">{{ me.role }}</span></h1>
+<p class="lead">Write a task, prove its answer with a calculation, and send it to review.
+  A second person approves it or sends it back; approved tasks go into a team benchmark
+  as a new version.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if ok %}<p class="ok">{{ ok }}</p>{% endif %}
+
+<p><a class="btn" href="/o/{{ org.slug }}/tasks/new">Write a task</a>
+  {% if queue %}<a class="btn ghost" href="/o/{{ org.slug }}/tasks?status=in_review">Review queue ({{ queue }})</a>{% endif %}</p>
+{% if not reviewer %}<p class="meta">You see the tasks you wrote. Reviewers and owners see all of them.</p>{% endif %}
+
+{% if ready %}
+<h2>Ready to publish</h2>
+<div class="scroll"><table class="results">
+  <thead><tr><th>Benchmark</th><th class="num">Approved</th><th>Version</th><th></th></tr></thead>
+  <tbody>{% for bench, ts in ready.items() %}
+  <tr><td class="mono">{{ bench }}</td><td class="num">{{ ts|length }}</td>
+    <td>{% if versions.get(bench) %}v{{ versions[bench] }} → next{% else %}new benchmark, v1{% endif %}</td>
+    <td><form method="post" action="/o/{{ org.slug }}/tasks/publish" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="bench" value="{{ bench }}">
+      <button class="btn small">Publish</button></form></td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+
+<h2>{% if state %}{{ labels[state]|capitalize }}{% else %}All tasks{% endif %}</h2>
+<p class="filters">
+  <a href="/o/{{ org.slug }}/tasks" {% if not state %}aria-current="page"{% endif %}>all</a>
+  {% for key, label in labels.items() %}
+  · <a href="/o/{{ org.slug }}/tasks?status={{ key }}" {% if state == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</p>
+{% if rows %}
+<div class="scroll"><table class="results">
+  <thead><tr><th>Task</th><th>Benchmark</th><th>Author</th><th>Status</th><th class="num">Rev.</th><th>Updated</th></tr></thead>
+  <tbody>{% for t in rows %}
+  <tr><td><a href="/o/{{ org.slug }}/tasks/{{ t.id }}" class="mono">{{ t.item_id }}</a>{% if t.topic %} <span class="meta">{{ t.topic }}</span>{% endif %}</td>
+    <td class="mono">{{ t.bench_slug }}</td>
+    <td>{{ t.author.username }}{% if t.author_id == me.user_id %} <span class="meta">(you)</span>{% endif %}</td>
+    <td><span class="state {{ t.status }}">{{ labels[t.status] }}</span></td>
+    <td class="num">{{ t.revision }}</td><td>{{ t.updated_at.strftime("%Y-%m-%d") }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="empty">No tasks here yet.</p>{% endif %}
+{% endblock %}

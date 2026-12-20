@@ -4,6 +4,7 @@
 <p class="meta"><a href="/orgs">Teams</a> / {{ org.slug }}</p>
 <h1>{{ org.name }} <span class="tag">{{ me.role }}</span></h1>
 <p class="lead">Everything on this page is visible to team members only.</p>
+<p><a class="btn ghost" href="/o/{{ org.slug }}/tasks">Tasks{% if queue %} · {{ queue }} to review{% endif %}</a></p>
 {% if error %}<p class="error">{{ error }}</p>{% endif %}
 {% if ok %}<p class="ok">{{ ok }}</p>{% endif %}
 {% if invite_link %}
@@ -53,6 +54,7 @@
 {% endif %}
 
 <h2>Members</h2>
+<p class="meta">Members write tasks and run models. Reviewers also review and approve other people's tasks. Owners do both and manage the team.</p>
 <div class="scroll"><table class="results">
   <thead><tr><th>User</th><th>Role</th><th>Since</th><th></th></tr></thead>
   <tbody>{% for m in members %}
@@ -62,6 +64,7 @@
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <select name="role" onchange="this.form.submit()" aria-label="Role of {{ m.user.username }}">
           <option value="member" {{ "selected" if m.role == "member" }}>member</option>
+          <option value="reviewer" {{ "selected" if m.role == "reviewer" }}>reviewer</option>
           <option value="owner" {{ "selected" if m.role == "owner" }}>owner</option>
         </select>
         <noscript><button class="link">Save</button></noscript>
@@ -83,7 +86,7 @@
 <h2>Invites</h2>
 <form method="post" action="/o/{{ org.slug }}/invites" class="form row">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <select name="role" aria-label="Role for the invite"><option value="member">as member</option><option value="owner">as owner</option></select>
+  <select name="role" aria-label="Role for the invite"><option value="member">as member</option><option value="reviewer">as reviewer</option><option value="owner">as owner</option></select>
   <button class="btn">Create invite link</button>
 </form>
 {% if invites %}

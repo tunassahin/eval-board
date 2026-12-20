@@ -70,7 +70,7 @@ class Submission(Base):
 # Added after the first release. These are new tables only (no column changes on
 # the tables above), so `create_all` brings an existing database up to date.
 
-ROLES = ("owner", "member")
+ROLES = ("owner", "reviewer", "member")   # reviewers approve tasks; owners can too
 
 
 class Organization(Base):
@@ -138,3 +138,61 @@ class OrgBenchmark(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     org: Mapped[Organization] = relationship()
+
+
+# --- task authoring and review ---------------------------------------------------
+# Added with the review panel. Again new tables only.
+
+TASK_STATES = ("draft", "in_review", "changes_requested", "approved", "published")
+
+
+class OrgTask(Base):
+    """One task written inside a team: draft → in review → approved → published
+    into a team benchmark. The reference answer is checked against the author's
+    own calculation (see app/calc.py) before it can go to review."""
+
+    __tablename__ = "org_tasks"
+    __table_args__ = (UniqueConstraint("org_id", "bench_slug", "item_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id"), index=True)
+    bench_slug: Mapped[str] = mapped_column(String(32))     # target team benchmark
+    item_id: Mapped[str] = mapped_column(String(64))
+    group: Mapped[str] = mapped_column(String(32), default="text")
+    topic: Mapped[str] = mapped_column(String(64), default="")
+    prompt: Mapped[str] = mapped_column(Text)
+    answer: Mapped[list] = mapped_column(JSON)
+    units: Mapped[list] = mapped_column(JSON)
+    rel_tol: Mapped[float] = mapped_column(Float, default=0.01)
+    calculation: Mapped[str] = mapped_column(Text, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")    # author's note to the reviewer
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
+    revision: Mapped[int] = mapped_column(Integer, default=0)   # +1 each time it goes to review
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    published_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    org: Mapped[Organization] = relationship()
+    author: Mapped[User] = relationship(foreign_keys=[author_id])
+    events: Mapped[list["TaskEvent"]] = relationship(
+        back_populates="task", cascade="all, delete-orphan", order_by="TaskEvent.id")
+
+
+class TaskEvent(Base):
+    """The task's history: submitted, approved, changes requested (with the
+    reviewer's comment), withdrawn, published."""
+
+    __tablename__ = "task_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("org_tasks.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(20))
+    revision: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    task: Mapped[OrgTask] = relationship(back_populates="events")
+    user: Mapped[User] = relationship()

@@ -7,6 +7,10 @@ Access rules, in one place:
   benchmark names do not leak.
 * Owners invite people, manage roles and upload, replace or delete benchmarks.
   Members download prompts and submit runs.
+* Everyone in the team can write tasks. Reviewers and owners review them (never
+  their own) and see every task with its answer; members see only their own
+  tasks, so a held-out set stays held out from the people running models. See
+  app/tasks.py.
 * An organization always keeps at least one owner.
 
 Team benchmarks are addressed as ``o.<org>.<slug>``. File benchmarks cannot
@@ -20,11 +24,11 @@ import re
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from .benchmarks import Benchmark, BenchmarkError, parse
-from .models import Invite, Membership, Organization, OrgBenchmark, User, utcnow
+from .models import ROLES, Invite, Membership, Organization, OrgBenchmark, User, utcnow
 from .security import hash_api_key
 from .services import ServiceError
 
@@ -103,7 +107,8 @@ def of_user(db: Session, user: User) -> list[Membership]:
 def members(db: Session, org: Organization) -> list[Membership]:
     return list(db.scalars(select(Membership).join(User)
                            .where(Membership.org_id == org.id)
-                           .order_by(Membership.role.desc(), User.username)).all())
+                           .order_by(case({r: i for i, r in enumerate(ROLES)}, value=Membership.role),
+                                     User.username)).all())
 
 
 def _owners(db: Session, org: Organization) -> int:
@@ -134,7 +139,7 @@ def remove_member(db: Session, org: Organization, actor: Membership, user_id: in
 def set_role(db: Session, org: Organization, actor: Membership, user_id: int,
              role: str) -> None:
     require_owner(actor)
-    if role not in ("owner", "member"):
+    if role not in ROLES:
         raise ServiceError("Unknown role.")
     target = _target(db, org, user_id)
     if target.role == "owner" and role != "owner" and _owners(db, org) == 1:
@@ -149,7 +154,7 @@ def create_invite(db: Session, org: Organization, actor: Membership,
                   role: str = "member") -> str:
     """Return a single-use token. It is stored only as a hash and shown once."""
     require_owner(actor)
-    if role not in ("owner", "member"):
+    if role not in ROLES:
         raise ServiceError("Unknown role.")
     if len(open_invites(db, org)) >= MAX_OPEN_INVITES:
         raise ServiceError(f"At most {MAX_OPEN_INVITES} open invites. Revoke one first.")

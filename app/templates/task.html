@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ t.item_id }} · {{ org.name }} · Eval Board{% endblock %}
+{% block content %}
+<p class="meta"><a href="/orgs">Teams</a> / <a href="/o/{{ org.slug }}">{{ org.slug }}</a> /
+  <a href="/o/{{ org.slug }}/tasks">tasks</a> / {{ t.item_id }}</p>
+<h1>{{ t.item_id }} <span class="state {{ t.status }}">{{ labels[t.status] }}</span></h1>
+<p class="meta">for <span class="mono">{{ t.bench_slug }}</span>{% if t.topic %} · {{ t.topic }}{% endif %} · group {{ t.group }} ·
+  by {{ t.author.username }} · revision {{ t.revision }}{% if t.published_version %} · last published in v{{ t.published_version }}{% endif %}</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if ok %}<p class="ok">{{ ok }}</p>{% endif %}
+
+<h2>Prompt</h2>
+<pre class="prompt">{{ t.prompt }}</pre>
+
+<div class="scores">
+  {% for a in t.answer %}<div class="score"><span>Answer {{ loop.index }}</span><b>{{ "%g"|format(a) }}</b> {{ t.units[loop.index0] }}</div>{% endfor %}
+  <div class="score"><span>Tolerance</span><b>{{ "%g"|format(100 * t.rel_tol) }} %</b></div>
+</div>
+
+<h2>Calculation</h2>
+{% if t.calculation %}<pre><code>{{ t.calculation }}</code></pre>{% endif %}
+<p class="{{ 'ok' if check.ok else 'error' }}">{{ check.message }}{% if check.computed and check.ok %}
+  Gives {% for v in check.computed %}{{ "%.6g"|format(v) }}{{ ", " if not loop.last }}{% endfor %}.{% endif %}</p>
+{% if t.notes %}<h3>Note to the reviewer</h3><p class="note">{{ t.notes }}</p>{% endif %}
+
+<h2>Actions</h2>
+<div class="actions">
+{% if t.author_id == me.user_id %}
+  {% if editable %}<a class="btn ghost" href="/o/{{ org.slug }}/tasks/{{ t.id }}/edit">Edit</a>{% endif %}
+  {% if t.status in ("draft", "changes_requested") %}
+  <form method="post" action="/o/{{ org.slug }}/tasks/{{ t.id }}/submit" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn" {% if not check.ok %}disabled title="Fix the calculation first"{% endif %}>Send to review</button></form>
+  {% endif %}
+  {% if t.status in ("in_review", "approved") %}
+  <form method="post" action="/o/{{ org.slug }}/tasks/{{ t.id }}/withdraw" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost">Withdraw</button></form>
+  {% endif %}
+{% endif %}
+{% if t.status != "published" and (t.author_id == me.user_id or me.role == "owner") %}
+  <form method="post" action="/o/{{ org.slug }}/tasks/{{ t.id }}/delete" class="inline"
+        onsubmit="return confirm('Delete {{ t.item_id }}?')">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button></form>
+{% endif %}
+</div>
+{% if t.status == "in_review" %}
+  {% if reviewer and t.author_id != me.user_id %}
+  <form method="post" action="/o/{{ org.slug }}/tasks/{{ t.id }}/review" class="form wide review">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Review comment <span class="hint">(required to ask for changes)</span>
+      <textarea name="comment" rows="4" maxlength="2000" placeholder="Is the prompt unambiguous? Is everything needed given? Is the answer right?"></textarea></label>
+    <div class="actions">
+      <button class="btn" name="decision" value="approve">Approve</button>
+      <button class="btn ghost" name="decision" value="changes">Request changes</button>
+    </div>
+  </form>
+  {% elif t.author_id == me.user_id %}<p class="meta">Waiting for a reviewer. You cannot review your own task.</p>{% endif %}
+{% elif t.status == "approved" %}<p class="meta">Approved. {% if me.role == "owner" %}Publish it from the <a href="/o/{{ org.slug }}/tasks">task list</a>.{% else %}An owner publishes it.{% endif %}</p>
+{% endif %}
+
+<h2>History</h2>
+{% if t.events %}
+<ol class="history">{% for e in t.events %}
+  <li><span class="meta">{{ e.created_at.strftime("%Y-%m-%d %H:%M") }} · rev. {{ e.revision }}</span>
+    <b>{{ e.user.username }}</b> {{ e.kind.replace("_", " ") }}{% if e.comment %}<div class="comment">{{ e.comment }}</div>{% endif %}</li>
+{% endfor %}</ol>
+{% else %}<p class="empty">Not sent to review yet.</p>{% endif %}
+{% endblock %}
