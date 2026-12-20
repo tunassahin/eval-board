@@ -6,11 +6,11 @@
   <title>{% block title %}Eval Board{% endblock %}</title>
   <meta name="description" content="Verifiable engineering benchmarks for AI models: upload answers, get them graded, compare on a leaderboard.">
   <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=2">
+  <link rel="stylesheet" href="/static/style.css?v=3">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11.5l3.5 3.5 7.5-8" fill="none" stroke="#1f4e79" stroke-width="2.4"/></svg>Eval Board</a>
+  <a class="brand" href="/"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11.5l3.5 3.5 7.5-8" fill="none" stroke="#1f4e79" stroke-width="2.4"/></svg>Eval Board</a>
   <nav>
     {% for b in benchmarks.values() %}<a href="/b/{{ b.slug }}">{{ b.name }}</a>{% endfor %}
     <a href="/api">API</a>
