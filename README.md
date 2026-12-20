@@ -2,6 +2,8 @@
 
 ![tests](https://github.com/tunassahin/eval-board/actions/workflows/tests.yml/badge.svg)
 
+**Live demo: [eval-board.onrender.com](https://eval-board.onrender.com)** (free hosting: the first visit after a quiet spell takes about a minute to wake up)
+
 A small multi-user web service for **grading AI models on verifiable engineering benchmarks**. Users sign up, create API keys, submit a model's answers through the web or the JSON API, get a per-task report in seconds and compare runs on a leaderboard.
 
 The first benchmark is [engineering-ai-evals](https://github.com/tunassahin/engineering-ai-evals): 5 text problems and 12 beam sketches whose values appear only in the image. Every sketch has a *perturbed twin*, so a model that does not really read the figure shows up as a **perturbation gap**.
@@ -36,7 +38,7 @@ pytest -q
 SQLite is used by default. Set `DATABASE_URL` for PostgreSQL. Other settings: `SECRET_KEY` (required in production), `SECURE_COOKIES=1` behind HTTPS, `SUBMISSIONS_PER_HOUR`, `BENCHMARKS_DIR`.
 
 **Docker:** `docker build -t eval-board . && docker run -p 8000:8000 -e SECRET_KEY=change-me eval-board`
-**Render:** [`render.yaml`](render.yaml) describes the web service; `DATABASE_URL` points at an external PostgreSQL (Neon free tier in the live demo).
+**Render:** [`render.yaml`](render.yaml) describes the web service; `DATABASE_URL` points at an external PostgreSQL (Neon's free tier in the [live demo](https://eval-board.onrender.com)).
 
 ## API in one call
 
