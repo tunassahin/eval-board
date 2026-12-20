@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ bench.name }} · Eval Board{% endblock %}
 {% block content %}
-<h1>{{ bench.name }} <span class="tag">v{{ bench.version }}</span></h1>
+{% if bench.private %}<p class="meta"><a href="/o/{{ bench.org }}">Team {{ bench.org }}</a> / {{ bench.local_slug }}</p>{% endif %}
+<h1>{{ bench.name }} <span class="tag">v{{ bench.version }}</span>{% if bench.private %} <span class="tag">team only</span>{% endif %}</h1>
 <p class="lead">{{ bench.description }}</p>
-<p class="meta">Source: {{ bench.source }}</p>
+{% if bench.source %}<p class="meta">Source: {{ bench.source }}</p>{% endif %}
+{% if bench.private %}<p class="note">A team benchmark: its tasks, leaderboard and runs are visible to team members only, and every run counts on the board.</p>{% endif %}
 <p>
   <a class="btn" href="/b/{{ bench.slug }}/prompts.jsonl">Download prompts (JSONL)</a>
   {% if user %}<a class="btn ghost" href="/account#upload">Submit a run</a>{% endif %}
@@ -39,7 +41,7 @@
 </div>
 {% for d in bench.derived %}<p class="meta"><b>{{ d.name|replace("_", " ") }}</b>: {{ d.help }}. A large positive gap means the model scores well on familiar inputs but not on changed ones.</p>{% endfor %}
 {% else %}
-<p class="empty">No public runs yet.</p>
+<p class="empty">No {{ "" if bench.private else "public " }}runs yet.</p>
 {% endif %}
 
 <h2>Tasks</h2>

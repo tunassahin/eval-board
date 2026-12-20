@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Teams · Eval Board{% endblock %}
+{% block content %}
+<h1>Teams</h1>
+<p class="lead">A team shares private benchmarks and a leaderboard that only its members
+  can see. Upload a held-out <code>benchmark.json</code>, invite your colleagues, and
+  compare models without publishing anything.</p>
+{% if ok %}<p class="ok">{{ ok }}</p>{% endif %}
+
+{% if teams %}
+<div class="scroll"><table class="results">
+  <thead><tr><th>Team</th><th>Your role</th><th>Members</th></tr></thead>
+  <tbody>{% for m in teams %}
+  <tr><td><a href="/o/{{ m.org.slug }}">{{ m.org.name }}</a> <span class="meta mono">/o/{{ m.org.slug }}</span></td>
+    <td>{{ m.role }}</td><td class="num">{{ m.org.memberships|length }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="empty">You are not in a team yet. Create one, or ask an owner for an invite link.</p>{% endif %}
+
+<h2>Create a team</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/orgs" class="form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Name <input name="name" required maxlength="80" value="{{ form_name or '' }}" placeholder="Structures Lab"></label>
+  <label>URL <input name="slug" required maxlength="24" pattern="[a-z0-9][a-z0-9\-]{1,23}" value="{{ form_slug or '' }}" placeholder="structures-lab"></label>
+  <button class="btn">Create team</button>
+</form>
+<p class="meta">You become its owner. Up to 3 teams per person, 25 members and 20 benchmarks per team.</p>
+{% endblock %}

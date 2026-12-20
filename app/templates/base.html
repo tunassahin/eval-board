@@ -14,6 +14,7 @@
     {% for b in benchmarks.values() %}<a href="/b/{{ b.slug }}">{{ b.name }}</a>{% endfor %}
     <a href="/api">API</a>
     {% if user %}
+      <a href="/orgs">Teams</a>
       <a href="/account">{{ user.username }}</a>
       <form method="post" action="/logout" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">

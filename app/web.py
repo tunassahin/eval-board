@@ -12,8 +12,8 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import services
-from .api import get_bench, get_db
+from . import orgs, services
+from .api import get_db, lookup
 from .benchmarks import Benchmark
 from .models import ApiKey, Submission, User
 from .security import csrf_ok, csrf_token
@@ -53,27 +53,43 @@ def check_csrf(request: Request, token: str) -> None:
         raise HTTPException(400, "Form expired, please reload the page and try again.")
 
 
+def web_bench(slug: str, request: Request, db: DB, user: CurrentUser) -> Benchmark:
+    return lookup(request, db, slug, user)
+
+
+Bench = Annotated[Benchmark, Depends(web_bench)]
+
+
+def log_in(request: Request, user: User) -> RedirectResponse:
+    """Start a fresh session; go back to an invite link if one sent us here."""
+    nxt = request.session.get("next", "")
+    request.session.clear()
+    request.session["uid"] = user.id
+    return RedirectResponse(nxt if nxt.startswith("/join/") else "/account", 303)
+
+
 @router.get("/")
 def home(request: Request, user: CurrentUser):
     return render(request, "home.html", user)
 
 
 @router.get("/b/{slug}")
-def benchmark_page(request: Request, user: CurrentUser, db: DB,
-                   bench: Annotated[Benchmark, Depends(get_bench)]):
+def benchmark_page(request: Request, user: CurrentUser, db: DB, bench: Bench):
     return render(request, "benchmark.html", user, bench=bench,
                   board=services.leaderboard(db, bench))
 
 
 @router.get("/b/{slug}/prompts.jsonl")
-def prompts(bench: Annotated[Benchmark, Depends(get_bench)]):
+def prompts(bench: Bench):
     body = "".join(json.dumps(bench.public_item(i)) + "\n" for i in bench.items)
     return PlainTextResponse(body, media_type="application/x-ndjson", headers={
         "Content-Disposition": f'attachment; filename="{bench.slug}-prompts.jsonl"'})
 
 
 @router.get("/b/{slug}/images/{name}")
-def image(name: str, bench: Annotated[Benchmark, Depends(get_bench)]):
+def image(name: str, bench: Bench):
+    if bench.folder is None:
+        raise HTTPException(404)
     folder = (bench.folder / "images").resolve()
     path = (folder / name).resolve()
     if path.parent != folder or not path.is_file():
@@ -84,9 +100,9 @@ def image(name: str, bench: Annotated[Benchmark, Depends(get_bench)]):
 @router.get("/s/{sub_id}")
 def submission_page(sub_id: int, request: Request, user: CurrentUser, db: DB):
     sub = db.get(Submission, sub_id)
-    if not sub or not services.can_view(sub, user):
+    if not sub or not services.can_view(db, sub, user):
         raise HTTPException(404, "Submission not found")
-    bench = request.app.state.benchmarks.get(sub.benchmark_slug)
+    bench = orgs.resolve(db, request.app.state.benchmarks, sub.benchmark_slug, user)
     items = bench.item_map() if bench else {}
     return render(request, "submission.html", user, sub=sub, bench=bench, items=items)
 
@@ -113,9 +129,7 @@ def register(request: Request, db: DB, username: Annotated[str, Form()],
     except services.ServiceError as e:
         return render(request, "register.html", None, 400, error=e.message,
                       username=username, email=email)
-    request.session.clear()
-    request.session["uid"] = new.id
-    return RedirectResponse("/account", 303)
+    return log_in(request, new)
 
 
 @router.get("/login")
@@ -131,9 +145,7 @@ def login(request: Request, db: DB, login: Annotated[str, Form()],
     if not found:
         return render(request, "login.html", None, 400,
                       error="Wrong username/email or password.", login=login)
-    request.session.clear()
-    request.session["uid"] = found.id
-    return RedirectResponse("/account", 303)
+    return log_in(request, found)
 
 
 @router.post("/logout")
@@ -151,6 +163,7 @@ def account(request: Request, user: CurrentUser, db: DB):
     subs = db.scalars(select(Submission).where(Submission.user_id == user.id)
                       .order_by(Submission.created_at.desc()).limit(50)).all()
     return render(request, "account.html", user, keys=keys, subs=subs,
+                  teams=orgs.of_user(db, user), team_benches=orgs.visible_benchmarks(db, user),
                   new_key=request.session.pop("new_key", None),
                   error=request.session.pop("error", None))
 
@@ -184,7 +197,7 @@ async def upload(request: Request, user: CurrentUser, db: DB,
                  notes: Annotated[str, Form()] = ""):
     user = require_user(user)
     check_csrf(request, csrf)
-    bench = get_bench(benchmark, request)
+    bench = lookup(request, db, benchmark, user)
     raw = await file.read(MAX_UPLOAD + 1)
     try:
         if len(raw) > MAX_UPLOAD:
@@ -202,3 +215,170 @@ async def upload(request: Request, user: CurrentUser, db: DB,
         request.session["error"] = e.message
         return RedirectResponse("/account", 303)
     return RedirectResponse(f"/s/{sub.id}", 303)
+
+
+# --- teams -----------------------------------------------------------------------
+
+MAX_SPEC = 1_000_000
+
+
+def flash(request: Request, message: str, kind: str = "error") -> None:
+    request.session[kind] = message
+
+
+def team_page_redirect(slug: str) -> RedirectResponse:
+    return RedirectResponse(f"/o/{slug}", 303)
+
+
+def team_or_404(db: Session, slug: str, user: User):
+    try:
+        return orgs.get_for(db, slug, user)
+    except services.ServiceError as e:
+        raise HTTPException(404, e.message) from None
+
+
+def public_base(request: Request) -> str:
+    base = str(request.base_url)
+    if request.app.state.settings.secure_cookies and base.startswith("http://"):
+        base = "https://" + base[len("http://"):]
+    return base
+
+
+@router.get("/orgs")
+def teams(request: Request, user: CurrentUser, db: DB):
+    user = require_user(user)
+    return render(request, "teams.html", user, teams=orgs.of_user(db, user),
+                  error=request.session.pop("error", None),
+                  ok=request.session.pop("ok", None))
+
+
+@router.post("/orgs")
+def create_team(request: Request, user: CurrentUser, db: DB,
+                slug: Annotated[str, Form()], name: Annotated[str, Form()],
+                csrf: Annotated[str, Form()]):
+    user = require_user(user)
+    check_csrf(request, csrf)
+    try:
+        org = orgs.create(db, user, slug, name)
+    except services.ServiceError as e:
+        return render(request, "teams.html", user, 400, teams=orgs.of_user(db, user),
+                      error=e.message, form_slug=slug, form_name=name)
+    return team_page_redirect(org.slug)
+
+
+@router.get("/o/{slug}")
+def team_page(slug: str, request: Request, user: CurrentUser, db: DB):
+    user = require_user(user)
+    org, me = team_or_404(db, slug, user)
+    benches = orgs.benchmarks_of(db, org)
+    token = request.session.pop("invite", None)
+    return render(request, "team.html", user, org=org, me=me,
+                  members=orgs.members(db, org), benches=benches,
+                  invites=orgs.open_invites(db, org) if me.role == "owner" else [],
+                  invite_link=public_base(request) + "join/" + token if token else None,
+                  error=request.session.pop("error", None),
+                  ok=request.session.pop("ok", None), limits=orgs)
+
+
+def team_action(request: Request, user: User | None, db: Session, slug: str,
+                csrf: str, action) -> RedirectResponse:
+    """Run an owner/member action and come back to the team page with a message."""
+    user = require_user(user)
+    check_csrf(request, csrf)
+    org, me = team_or_404(db, slug, user)
+    try:
+        done = action(org, me)
+    except services.ServiceError as e:
+        flash(request, e.message)
+        return team_page_redirect(slug)
+    if isinstance(done, RedirectResponse):
+        return done
+    if done:
+        flash(request, done, "ok")
+    return team_page_redirect(slug)
+
+
+@router.post("/o/{slug}/invites")
+def new_invite(slug: str, request: Request, user: CurrentUser, db: DB,
+               csrf: Annotated[str, Form()], role: Annotated[str, Form()] = "member"):
+    def act(org, me):
+        request.session["invite"] = orgs.create_invite(db, org, me, role)
+    return team_action(request, user, db, slug, csrf, act)
+
+
+@router.post("/o/{slug}/invites/{invite_id}/revoke")
+def revoke_invite(slug: str, invite_id: int, request: Request, user: CurrentUser, db: DB,
+                  csrf: Annotated[str, Form()]):
+    return team_action(request, user, db, slug, csrf,
+                       lambda org, me: orgs.revoke_invite(db, org, me, invite_id))
+
+
+@router.post("/o/{slug}/members/{user_id}/role")
+def change_role(slug: str, user_id: int, request: Request, user: CurrentUser, db: DB,
+                role: Annotated[str, Form()], csrf: Annotated[str, Form()]):
+    return team_action(request, user, db, slug, csrf,
+                       lambda org, me: orgs.set_role(db, org, me, user_id, role))
+
+
+@router.post("/o/{slug}/members/{user_id}/remove")
+def remove_member(slug: str, user_id: int, request: Request, user: CurrentUser, db: DB,
+                  csrf: Annotated[str, Form()]):
+    def act(org, me):
+        leaving = me.user_id == user_id
+        orgs.remove_member(db, org, me, user_id)
+        if leaving:
+            flash(request, f"You left {org.name}.", "ok")
+            return RedirectResponse("/orgs", 303)
+        return "Member removed."
+    return team_action(request, user, db, slug, csrf, act)
+
+
+@router.post("/o/{slug}/benchmarks")
+async def upload_team_benchmark(slug: str, request: Request, user: CurrentUser, db: DB,
+                                file: Annotated[UploadFile, File()],
+                                csrf: Annotated[str, Form()]):
+    raw = await file.read(MAX_SPEC + 1)
+
+    def act(org, me):
+        if len(raw) > MAX_SPEC:
+            raise services.ServiceError("File is larger than 1 MB.")
+        try:
+            spec = json.loads(raw)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise services.ServiceError("That file is not valid JSON.") from None
+        row, created = orgs.upload_benchmark(db, org, me, spec)
+        return (f"{'Added' if created else 'Replaced'} {row.slug} v{row.version}.")
+    return team_action(request, user, db, slug, csrf, act)
+
+
+@router.post("/o/{slug}/benchmarks/{bench_slug}/delete")
+def delete_team_benchmark(slug: str, bench_slug: str, request: Request, user: CurrentUser,
+                          db: DB, csrf: Annotated[str, Form()]):
+    def act(org, me):
+        orgs.delete_benchmark(db, org, me, bench_slug)
+        return f"Deleted {bench_slug}. Its past runs are kept."
+    return team_action(request, user, db, slug, csrf, act)
+
+
+@router.get("/join/{token}")
+def join_page(token: str, request: Request, user: CurrentUser, db: DB):
+    invite = orgs.find_invite(db, token)
+    if not invite:
+        raise HTTPException(404, "This invite link is invalid, expired or already used.")
+    if not user:
+        request.session["next"] = f"/join/{token}"
+    already = bool(user and orgs.membership(db, invite.org, user))
+    return render(request, "join.html", user, invite=invite, token=token, already=already)
+
+
+@router.post("/join/{token}")
+def join(token: str, request: Request, user: CurrentUser, db: DB,
+         csrf: Annotated[str, Form()]):
+    user = require_user(user)
+    check_csrf(request, csrf)
+    request.session.pop("next", None)
+    try:
+        org = orgs.accept_invite(db, token, user)
+    except services.ServiceError as e:
+        raise HTTPException(e.status, e.message) from None
+    return team_page_redirect(org.slug)

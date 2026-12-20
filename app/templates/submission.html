@@ -4,7 +4,7 @@
 <p class="meta"><a href="/b/{{ sub.benchmark_slug }}">{{ bench.name if bench else sub.benchmark_slug }}</a> · v{{ sub.benchmark_version }}</p>
 <h1>{{ sub.model_name }}</h1>
 <p class="meta">Run #{{ sub.id }} by {{ sub.user.username }} · {{ sub.created_at.strftime("%Y-%m-%d %H:%M") }} UTC ·
-  via {{ sub.via }} · {{ "public" if sub.is_public else "private (only you can see this)" }}</p>
+  via {{ sub.via }} · {% if sub.is_public %}public{% elif sub.benchmark_slug.startswith("o.") %}team only{% else %}private (only you can see this){% endif %}</p>
 {% if sub.notes %}<p class="note">{{ sub.notes }}</p>{% endif %}
 
 <div class="scores">

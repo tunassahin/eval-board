@@ -22,6 +22,12 @@
       instantly and stored with the run.</p></div>
 </section>
 
+<a class="card" href="{{ '/orgs' if user else '/register' }}">
+  <h3>Teams: private benchmarks <span class="tag">new</span></h3>
+  <p>Create a team, upload your own held-out <code>benchmark.json</code> and invite colleagues.
+    Tasks, runs and the leaderboard stay visible to the team only.</p>
+</a>
+
 <h2>Benchmarks</h2>
 {% for b in benchmarks.values() %}
 <a class="card" href="/b/{{ b.slug }}">

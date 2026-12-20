@@ -45,7 +45,9 @@ class Benchmark:
     groups: tuple[str, ...]
     derived: tuple[Derived, ...]
     items: tuple[Item, ...]
-    folder: Path = field(compare=False)
+    folder: Path | None = field(compare=False)
+    org: str | None = None          # organization slug for uploaded, team-only benchmarks
+    local_slug: str = ""             # slug inside the organization
 
     def item_map(self) -> dict[str, Item]:
         return {i.id: i for i in self.items}
@@ -58,6 +60,10 @@ class Benchmark:
             d["image_url"] = f"/b/{self.slug}/{item.image}"
         return d
 
+    @property
+    def private(self) -> bool:
+        return self.org is not None
+
 
 class BenchmarkError(ValueError):
     pass
@@ -65,9 +71,23 @@ class BenchmarkError(ValueError):
 
 def load(folder: Path) -> Benchmark:
     spec = json.loads((folder / "benchmark.json").read_text())
-    slug = spec["slug"]
-    if not SLUG.match(slug):
-        raise BenchmarkError(f"bad slug {slug!r}")
+    if not SLUG.match(str(spec.get("slug", ""))):
+        raise BenchmarkError(f"bad slug {spec.get('slug')!r}")
+    return parse(spec, folder)
+
+
+def parse(spec: dict, folder: Path | None, slug: str | None = None) -> Benchmark:
+    """Validate a benchmark.json document. `folder` is None for benchmarks kept in
+    the database (organization uploads), which cannot reference images."""
+    try:
+        return _parse(spec, folder, slug or spec["slug"])
+    except BenchmarkError:
+        raise
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        raise BenchmarkError(f"malformed benchmark.json ({type(e).__name__}: {e})") from None
+
+
+def _parse(spec: dict, folder: Path | None, slug: str) -> Benchmark:
     items, seen = [], set()
     groups = tuple(spec["groups"])
     for raw in spec["items"]:
@@ -76,11 +96,18 @@ def load(folder: Path) -> Benchmark:
         seen.add(raw["id"])
         if raw["group"] not in groups:
             raise BenchmarkError(f"{slug}: item {raw['id']} has unknown group {raw['group']}")
+        if not isinstance(raw["id"], str) or not raw["id"] or len(raw["id"]) > 64:
+            raise BenchmarkError(f"{slug}: item ids must be strings of 1–64 characters")
+        if not isinstance(raw["answer"], list) or not raw["answer"]:
+            raise BenchmarkError(f"{slug}: item {raw['id']} needs a non-empty answer list")
         answer = tuple(float(a) for a in raw["answer"])
         units = tuple(raw.get("units", [""] * len(answer)))
         if len(units) != len(answer):
             raise BenchmarkError(f"{slug}: item {raw['id']} units/answer length mismatch")
         image = raw.get("image")
+        if image and folder is None:
+            raise BenchmarkError(f"{slug}: item {raw['id']} has an image; uploaded "
+                                 "benchmarks are text-only for now")
         if image and not (folder / image).is_file():
             raise BenchmarkError(f"{slug}: missing image {image}")
         items.append(Item(raw["id"], raw["group"], raw["prompt"], answer,
@@ -90,7 +117,7 @@ def load(folder: Path) -> Benchmark:
     for d in derived:
         if not set(d.minus) <= set(groups):
             raise BenchmarkError(f"{slug}: derived metric {d.name} uses unknown groups")
-    return Benchmark(slug, spec["name"], spec["version"], spec.get("description", ""),
+    return Benchmark(slug, str(spec["name"])[:120], str(spec["version"])[:16], spec.get("description", ""),
                      spec.get("source", ""), bool(spec.get("public_answers", False)),
                      groups, derived, tuple(items), folder)
 

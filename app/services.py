@@ -104,6 +104,8 @@ def submit(db: Session, user: User, bench: Benchmark, answers: Any, model_name: 
     if recent >= per_hour:
         raise ServiceError(f"Rate limit: {per_hour} submissions per hour.", 429)
 
+    if bench.private:
+        is_public = False   # team runs are shared with the team, never published
     report = grading.grade(bench, answers)
     sub = Submission(user_id=user.id, benchmark_slug=bench.slug,
                      benchmark_version=bench.version, model_name=model_name,
@@ -116,10 +118,12 @@ def submit(db: Session, user: User, bench: Benchmark, answers: Any, model_name: 
 
 
 def leaderboard(db: Session, bench: Benchmark, limit: int = 50) -> list[Submission]:
-    """Best public run per (user, model), highest overall score first."""
-    rows = db.scalars(select(Submission).where(
-        Submission.benchmark_slug == bench.slug, Submission.is_public.is_(True)
-    ).order_by(Submission.overall.desc(), Submission.created_at.asc())).all()
+    """Best run per (user, model), highest overall score first. Public runs only,
+    except on a team benchmark, where every run counts (only members see it)."""
+    where = [Submission.benchmark_slug == bench.slug]
+    if not bench.private:
+        where.append(Submission.is_public.is_(True))
+    rows = db.scalars(select(Submission).where(*where).order_by(Submission.overall.desc(), Submission.created_at.asc())).all()
     best, seen = [], set()
     for s in rows:
         k = (s.user_id, s.model_name.lower())
@@ -129,8 +133,12 @@ def leaderboard(db: Session, bench: Benchmark, limit: int = 50) -> list[Submissi
     return best[:limit]
 
 
-def can_view(sub: Submission, user: User | None) -> bool:
-    return sub.is_public or (user is not None and user.id == sub.user_id)
+def can_view(db: Session, sub: Submission, user: User | None) -> bool:
+    """Public runs: everyone. Private runs: their owner. Team runs: the team."""
+    from .orgs import is_member_for_key
+    if sub.is_public or (user is not None and user.id == sub.user_id):
+        return True
+    return is_member_for_key(db, sub.benchmark_slug, user)
 
 
 def submission_json(sub: Submission, bench: Benchmark | None) -> dict:

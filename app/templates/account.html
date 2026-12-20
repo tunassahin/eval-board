@@ -14,12 +14,13 @@
 <form method="post" action="/account/upload" enctype="multipart/form-data" class="form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>Benchmark
-    <select name="benchmark">{% for b in benchmarks.values() %}<option value="{{ b.slug }}">{{ b.name }} v{{ b.version }}</option>{% endfor %}</select>
+    <select name="benchmark">{% for b in benchmarks.values() %}<option value="{{ b.slug }}">{{ b.name }} v{{ b.version }}</option>{% endfor %}
+      {% for b in team_benches %}<option value="{{ b.slug }}">{{ b.org }} / {{ b.name }} v{{ b.version }} (team)</option>{% endfor %}</select>
   </label>
   <label>Model name <input name="model" required maxlength="80" placeholder="my-model-2026-12"></label>
   <label>Answers file (JSON, max 1 MB) <input type="file" name="file" accept=".json,application/json" required></label>
   <label>Notes (optional) <input name="notes" maxlength="500" placeholder="prompting setup, temperature, …"></label>
-  <label class="check"><input type="checkbox" name="public" value="true"> Show on the public leaderboard</label>
+  <label class="check"><input type="checkbox" name="public" value="true"> Show on the public leaderboard (team runs stay within the team)</label>
   <button class="btn">Grade it</button>
 </form>
 <p class="meta">Format: <code>{"bolt-torque-m12": 91.0, "beam-01": [9.17, 22.92], …}</code></p>
@@ -30,11 +31,16 @@
   <thead><tr><th>Run</th><th>Model</th><th>Benchmark</th><th class="num">Overall</th><th>Visibility</th><th>Date (UTC)</th></tr></thead>
   <tbody>{% for s in subs %}
   <tr><td><a href="/s/{{ s.id }}">#{{ s.id }}</a></td><td>{{ s.model_name }}</td><td>{{ s.benchmark_slug }}</td>
-    <td class="num">{{ s.overall|pct }}</td><td>{{ "public" if s.is_public else "private" }}</td>
+    <td class="num">{{ s.overall|pct }}</td><td>{{ "public" if s.is_public else ("team" if s.benchmark_slug.startswith("o.") else "private") }}</td>
     <td>{{ s.created_at.strftime("%Y-%m-%d %H:%M") }}</td></tr>
   {% endfor %}</tbody>
 </table>
 {% else %}<p class="empty">No runs yet.</p>{% endif %}
+
+<h2>Teams</h2>
+{% if teams %}<p>{% for m in teams %}<a href="/o/{{ m.org.slug }}">{{ m.org.name }}</a> <span class="meta">({{ m.role }})</span>{{ " · " if not loop.last }}{% endfor %}</p>
+{% else %}<p class="empty">No teams yet.</p>{% endif %}
+<p><a class="btn ghost" href="/orgs">Manage teams</a></p>
 
 <h2>API keys</h2>
 <form method="post" action="/account/keys" class="form row">

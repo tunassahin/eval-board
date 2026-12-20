@@ -36,7 +36,12 @@ def submit(answers, model, public=False,
   <tr><td class="mono">GET /api/v1/benchmarks/{slug}/leaderboard</td><td>best public run per model</td></tr>
   <tr><td class="mono">POST /api/v1/benchmarks/{slug}/submissions</td><td>grade and store a run (key required)</td></tr>
   <tr><td class="mono">GET /api/v1/submissions/{id}</td><td>a public run, or your own private one with your key</td></tr>
+  <tr><td class="mono">GET /api/v1/orgs</td><td>your teams, your role, their benchmarks (key required)</td></tr>
+  <tr><td class="mono">PUT /api/v1/orgs/{team}/benchmarks</td><td>add or replace a team benchmark; body is a <code>benchmark.json</code> (owners)</td></tr>
   </tbody>
 </table>
+<p>Team benchmarks are addressed as <code>o.{team}.{slug}</code> in every endpoint
+  above. With your key they show up in <code>/api/v1/benchmarks</code>; without it they
+  do not exist.</p>
 <p class="meta">Limits: {{ request.app.state.settings.submissions_per_hour }} submissions per hour per account, 5 active keys, 1 MB per upload.</p>
 {% endblock %}
