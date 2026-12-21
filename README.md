@@ -4,6 +4,8 @@
 
 **Live demo: [eval-board.onrender.com](https://eval-board.onrender.com)** (free hosting: the first visit after a quiet spell takes about a minute to wake up)
 
+New here? [How it works](https://eval-board.onrender.com/docs) explains grading, the perturbation gap and the `benchmark.json` format, and [an example report](https://eval-board.onrender.com/example) shows what a graded run looks like.
+
 A small multi-user web service for **grading AI models on verifiable engineering benchmarks**. Users sign up, create API keys, submit a model's answers through the web or the JSON API, get a per-task report in seconds and compare runs on a leaderboard.
 
 The first benchmark is [engineering-ai-evals](https://github.com/tunassahin/engineering-ai-evals): 5 text problems and 12 beam sketches whose values appear only in the image. Every sketch has a *perturbed twin*, so a model that does not really read the figure shows up as a **perturbation gap**.

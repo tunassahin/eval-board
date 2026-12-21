@@ -112,6 +112,27 @@ def api_page(request: Request, user: CurrentUser):
     return render(request, "api.html", user)
 
 
+@router.get("/docs")
+def docs_page(request: Request, user: CurrentUser):
+    return render(request, "docs.html", user)
+
+
+EXAMPLE_RUN = "baseline: image-blind"
+
+
+@router.get("/example")
+def example_report(db: DB):
+    """A real, public report to look at before signing up: the synthetic
+    image-blind baseline, which shows what a perturbation gap looks like."""
+    sub = db.scalar(select(Submission).where(Submission.model_name == EXAMPLE_RUN,
+                                             Submission.is_public.is_(True))
+                    .order_by(Submission.id))
+    if not sub:
+        raise HTTPException(404, "No example report on this server yet. "
+                                 "Run `python -m app.seed` to add the baselines.")
+    return RedirectResponse(f"/s/{sub.id}", 303)
+
+
 # --- accounts ---------------------------------------------------------------
 
 @router.get("/register")

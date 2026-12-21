@@ -13,6 +13,14 @@ def test_public_pages(client):
     assert client.get("/no-such-page").status_code == 404
 
 
+def test_error_page_keeps_the_user_logged_in(client):
+    r = client.get("/no-such-page")
+    assert r.status_code == 404 and "Log in" in r.text
+    signup(client)
+    r = client.get("/no-such-page")
+    assert r.status_code == 404 and "alice" in r.text and "Log out" in r.text
+
+
 def test_account_needs_login(client):
     r = client.get("/account", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/login"
@@ -77,3 +85,23 @@ def test_upload_rejects_bad_json(client):
 def test_image_route_blocks_path_traversal(client):
     assert client.get(f"/b/{SLUG}/images/beam-01.png").status_code == 200
     assert client.get(f"/b/{SLUG}/images/..%2Fbenchmark.json").status_code == 404
+
+
+def test_docs_and_example_report(app, client):
+    r = client.get("/docs")
+    assert r.status_code == 200 and "perturbation gap" in r.text.lower()
+    assert client.get("/example", follow_redirects=False).status_code == 404
+    from app import services
+    from app.models import User
+    with app.state.db.sessions() as db:
+        u = User(username="baselines", email="b@invalid", password_hash="x")
+        db.add(u)
+        db.commit()
+        bench = app.state.benchmarks[SLUG]
+        sub, _ = services.submit(db, u, bench, image_blind(bench), "baseline: image-blind",
+                              is_public=True, notes="", via="seed", per_hour=100,
+                                 max_answers=5000)
+        sub_id = sub.id
+    r = client.get("/example", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/s/{sub_id}"
+    assert client.get(f"/s/{sub_id}").status_code == 200

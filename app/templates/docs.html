@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}How it works · Eval Board{% endblock %}
+{% block content %}
+<h1>How it works</h1>
+<p class="lead">Eval Board is an open-source service for grading AI models on engineering
+  problems with exact, checkable answers. This page explains what is measured, how a run
+  is scored, and how to bring your own held-out benchmark.</p>
+<p><a class="btn" href="/example">See an example report</a>
+  <a class="btn ghost" href="/api">API reference</a></p>
+
+<nav class="toc">
+  <a href="#measure">What it measures</a> · <a href="#grading">Grading</a> ·
+  <a href="#gap">Perturbation gap</a> · <a href="#format">benchmark.json</a> ·
+  <a href="#teams">Teams and review</a> · <a href="#limits">Limits</a> ·
+  <a href="#data">Your data</a>
+</nav>
+
+<h2 id="measure">What it measures</h2>
+<p>Every task is an engineering problem (bolted joints, shafts, beams, heat transfer,
+  pressure vessels, vibrations) whose answer is one number or a short list of numbers,
+  computed from first principles by a script, not by a model. Some tasks are text only;
+  in others the values appear only in a drawing, so the model has to read the figure.</p>
+<p>Because answers are numbers, grading needs no judge model and no human rater: two people
+  submitting the same answers always get the same score.</p>
+
+<h2 id="grading">Grading</h2>
+<ul>
+  <li>An answer is a number or a list of numbers, keyed by task id.</li>
+  <li>A task passes only if <em>every</em> number is within the task's relative tolerance
+    (usually 1 %) of the reference value.</li>
+  <li>Missing, malformed, non-finite or wrong-length answers count as wrong, so leaving
+    tasks out can never raise a score.</li>
+  <li>Scores are reported overall and per group (for example <code>text</code>,
+    <code>original</code>, <code>perturbed</code>). Reports say pass or fail per task and never show the reference value,
+    so a report cannot be used to fill in the next run.</li>
+  <li>The public leaderboard shows the best public run of each user and model. Private
+    runs are visible to their owner only.</li>
+</ul>
+
+<h2 id="gap">The perturbation gap</h2>
+<p>Each original drawing has a perturbed twin: the same layout with different loads or
+  dimensions, so the answer moves by more than 10 %. A model that reads the figure scores
+  about the same on both. A model that recognises the familiar problem and answers from
+  memory does well on the originals and badly on the twins.</p>
+<p>The gap is <code>accuracy(original) − accuracy(perturbed)</code>, in percentage points.
+  Near zero is good. The synthetic <a href="/example">image-blind baseline</a> answers every
+  twin as if it were the original and shows a gap of +100 pp.</p>
+<p>No model results are on the leaderboard yet; the two runs there are labelled synthetic
+  baselines that show the ceiling and what a large gap looks like.</p>
+
+<h2 id="format">Bring your own benchmark: <code>benchmark.json</code></h2>
+<p>A benchmark is one JSON document. Team owners can upload it on the team page or with
+  <code>PUT /api/v1/orgs/{team}/benchmarks</code>.</p>
+<pre><code>{
+  "slug": "shafts-heldout",
+  "name": "Shaft design (held out)",
+  "version": "1.0",
+  "description": "Static and fatigue shaft sizing.",
+  "groups": ["text"],
+  "items": [
+    {"id": "shaft-01", "group": "text", "topic": "shaft design",
+     "prompt": "A solid steel shaft transmits 7.5 kW at 960 rpm ... minimum diameter in mm?",
+     "answer": [23.7055], "units": ["mm"], "rel_tol": 0.01}
+  ],
+  "derived": []
+}</code></pre>
+<table class="results"><tbody>
+  <tr><td class="mono">groups</td><td>names used to split the score; every item belongs to one</td></tr>
+  <tr><td class="mono">answer</td><td>non-empty list of numbers; kept on the server</td></tr>
+  <tr><td class="mono">units</td><td>one label per number (shown to the model)</td></tr>
+  <tr><td class="mono">rel_tol</td><td>relative tolerance, default 0.01</td></tr>
+  <tr><td class="mono">derived</td><td>optional metrics such as <code>{"name": "gap", "minus": ["original", "perturbed"]}</code></td></tr>
+</tbody></table>
+<p>Uploaded benchmarks are text only for now; benchmarks with drawings live in folders on
+  the server.</p>
+
+<h2 id="teams">Teams and task review</h2>
+<p>A team keeps its benchmarks, runs and leaderboard private: outsiders get a 404. Members
+  join through single-use invite links that expire after 7 days. Roles are owner, reviewer
+  and member.</p>
+<ol>
+  <li><strong>Write.</strong> The author writes the prompt, the answer and the calculation
+    behind it, for example <code>I = pi * d**4 / 64</code> … <code>answer = …</code>.
+    The server evaluates it with a restricted calculator (no Python is executed); if the
+    calculation does not reproduce the answer within a quarter of the tolerance, the task
+    cannot be sent for review.</li>
+  <li><strong>Review.</strong> A reviewer or owner approves the task or asks for changes
+    with a comment. Nobody can approve their own task, and every revision is kept.</li>
+  <li><strong>Publish.</strong> An owner publishes the approved tasks in one step; this
+    creates a new version of the team benchmark. Editing a published task sends it back to
+    draft while the benchmark keeps the approved version.</li>
+</ol>
+
+<h2 id="limits">Limits</h2>
+<table class="results"><tbody>
+  <tr><td>Submissions</td><td>20 per hour per account</td></tr>
+  <tr><td>API keys</td><td>5 active per account</td></tr>
+  <tr><td>Teams</td><td>own up to 3; 25 members, 20 benchmarks and 10 open invites per team</td></tr>
+  <tr><td>Team benchmarks</td><td>500 items each</td></tr>
+  <tr><td>Task review</td><td>1000 tasks per team, prompts up to 6000 characters, up to 10 answers, tolerance 0.01–20 %</td></tr>
+</tbody></table>
+<p>The demo runs on a free server that sleeps after 15 idle minutes; the first page after
+  that can take about a minute.</p>
+
+<h2 id="data">Your data</h2>
+<p>Eval Board stores your username, email address, a scrypt hash of your password, SHA-256
+  hashes of your API keys, and the runs, teams and tasks you create. It sets one session
+  cookie for logging in and uses no analytics, ads or third-party trackers. It is free and
+  has no paid plans. To have an account removed, write to
+  <a href="mailto:contact@tunasahin.com">contact@tunasahin.com</a>.</p>
+<p>The code is on <a href="https://github.com/tunassahin/eval-board">GitHub</a>; you can
+  run your own copy with a private benchmark folder.</p>
+{% endblock %}

@@ -48,8 +48,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if request.url.path.startswith("/api/"):
             return JSONResponse({"detail": exc.detail}, exc.status_code,
                                 headers=exc.headers)
-        return web.render(request, "error.html", None, exc.status_code,
-                          code=exc.status_code, message=exc.detail)
+        # Look the user up again: the route's own session is gone by now, and the
+        # header should still show who is logged in on a 404 or 403 page.
+        with app.state.db.sessions() as db:
+            user = web.current_user(request, db)
+            return web.render(request, "error.html", user, exc.status_code,
+                              code=exc.status_code, message=exc.detail)
 
     return app
 

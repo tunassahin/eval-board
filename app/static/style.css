@@ -181,3 +181,7 @@ pre code { font-size: inherit; }
 .tasks .task { border: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
 .tasks .task:last-child { border-bottom: 0; }
 .tasks .task[open] { background: var(--tint); }
+
+/* docs page */
+.toc { margin: 1.2rem 0 0.4rem; color: var(--muted); font-size: 0.95rem; }
+h2[id] { scroll-margin-top: 1rem; }
