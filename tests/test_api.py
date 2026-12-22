@@ -1,4 +1,4 @@
-from conftest import SLUG, make_key, other_client, signup
+from conftest import SLUG, csrf, make_key, other_client, signup
 from scripts.baselines import image_blind, reference
 
 URL = f"/api/v1/benchmarks/{SLUG}/submissions"
@@ -85,3 +85,18 @@ def test_revoked_key_stops_working(client):
     client.post(f"/account/keys/{kid}/revoke", data={"csrf": tok})
     assert client.post(URL, json={"model": "m", "answers": {}},
                        headers=auth(key)).status_code == 401
+
+
+def test_absurd_numbers_are_wrong_not_a_crash(client):
+    key = make_key(signup(client))
+    r = client.post(f"/api/v1/benchmarks/{SLUG}/submissions",
+                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    content='{"model": "m", "answers": {"bolt-torque-m12": 1' + "0" * 400 + "}}")
+    assert r.status_code == 201 and r.json()["overall"] == 0
+
+
+def test_deeply_nested_upload_is_rejected(client):
+    signup(client)
+    r = client.post("/account/upload", data={"benchmark": SLUG, "model": "m", "csrf": csrf(client, "/account")},
+                    files={"file": ("a.json", b"[" * 200_000)})
+    assert r.status_code == 200 and "not valid JSON" in r.text

@@ -8,6 +8,7 @@ out of the repository and point BENCHMARKS_DIR at it.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -83,7 +84,7 @@ def parse(spec: dict, folder: Path | None, slug: str | None = None) -> Benchmark
         return _parse(spec, folder, slug or spec["slug"])
     except BenchmarkError:
         raise
-    except (KeyError, TypeError, ValueError, AttributeError) as e:
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as e:
         raise BenchmarkError(f"malformed benchmark.json ({type(e).__name__}: {e})") from None
 
 
@@ -100,7 +101,16 @@ def _parse(spec: dict, folder: Path | None, slug: str) -> Benchmark:
             raise BenchmarkError(f"{slug}: item ids must be strings of 1–64 characters")
         if not isinstance(raw["answer"], list) or not raw["answer"]:
             raise BenchmarkError(f"{slug}: item {raw['id']} needs a non-empty answer list")
+        if any(isinstance(a, bool) for a in raw["answer"]):
+            raise BenchmarkError(f"{slug}: item {raw['id']}: answers must be numbers")
         answer = tuple(float(a) for a in raw["answer"])
+        if not all(math.isfinite(a) for a in answer):
+            raise BenchmarkError(f"{slug}: item {raw['id']}: answers must be finite numbers")
+        rel_tol = float(raw.get("rel_tol", 0.01))
+        if not 0 <= rel_tol <= 1:           # also False for NaN
+            raise BenchmarkError(f"{slug}: item {raw['id']}: rel_tol must be between 0 and 1")
+        if not isinstance(raw["prompt"], str):
+            raise BenchmarkError(f"{slug}: item {raw['id']}: the prompt must be text")
         units = tuple(raw.get("units", [""] * len(answer)))
         if len(units) != len(answer):
             raise BenchmarkError(f"{slug}: item {raw['id']} units/answer length mismatch")
@@ -111,12 +121,12 @@ def _parse(spec: dict, folder: Path | None, slug: str) -> Benchmark:
         if image and not (folder / image).is_file():
             raise BenchmarkError(f"{slug}: missing image {image}")
         items.append(Item(raw["id"], raw["group"], raw["prompt"], answer,
-                          float(raw.get("rel_tol", 0.01)), units, raw.get("topic", ""), image))
+                          rel_tol, units, raw.get("topic", ""), image))
     derived = tuple(Derived(d["name"], tuple(d["minus"]), d.get("help", ""))
                     for d in spec.get("derived", []))
     for d in derived:
-        if not set(d.minus) <= set(groups):
-            raise BenchmarkError(f"{slug}: derived metric {d.name} uses unknown groups")
+        if len(d.minus) != 2 or not set(d.minus) <= set(groups):
+            raise BenchmarkError(f"{slug}: derived metric {d.name} needs two of the groups in \"minus\"")
     return Benchmark(slug, str(spec["name"])[:120], str(spec["version"])[:16], spec.get("description", ""),
                      spec.get("source", ""), bool(spec.get("public_answers", False)),
                      groups, derived, tuple(items), folder)

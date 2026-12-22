@@ -119,8 +119,10 @@ def submit(db: Session, user: User, bench: Benchmark, answers: Any, model_name: 
 
 def leaderboard(db: Session, bench: Benchmark, limit: int = 50) -> list[Submission]:
     """Best run per (user, model), highest overall score first. Public runs only,
-    except on a team benchmark, where every run counts (only members see it)."""
-    where = [Submission.benchmark_slug == bench.slug]
+    except on a team benchmark, where every run counts (only members see it).
+    Runs on another version answered different tasks, so they are not ranked here."""
+    where = [Submission.benchmark_slug == bench.slug,
+             Submission.benchmark_version == bench.version]
     if not bench.private:
         where.append(Submission.is_public.is_(True))
     rows = db.scalars(select(Submission).where(*where).order_by(Submission.overall.desc(), Submission.created_at.asc())).all()
@@ -131,6 +133,15 @@ def leaderboard(db: Session, bench: Benchmark, limit: int = 50) -> list[Submissi
             seen.add(k)
             best.append(s)
     return best[:limit]
+
+
+def runs_on_other_versions(db: Session, bench: Benchmark) -> int:
+    """How many runs the leaderboard leaves out because the tasks have changed since."""
+    where = [Submission.benchmark_slug == bench.slug,
+             Submission.benchmark_version != bench.version]
+    if not bench.private:
+        where.append(Submission.is_public.is_(True))
+    return db.scalar(select(func.count()).select_from(Submission).where(*where))
 
 
 def can_view(db: Session, sub: Submission, user: User | None) -> bool:

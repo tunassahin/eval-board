@@ -192,3 +192,33 @@ def test_reviewer_role_and_its_limits(app, client):
 def test_next_version():
     assert [next_version(v) for v in ("1", "9", "2026.1", "v3", "beta")] == \
         ["2", "10", "2026.2", "v4", "beta.1"]
+
+
+def published_task(app, client):
+    alice, bob, carol = team_of_three(app, client)
+    tid, _ = write(carol)
+    step(carol, tid, "submit")
+    step(bob, tid, "review", decision="approve")
+    assert "Published 1 task" in publish(alice).text
+    return alice, bob, carol, tid
+
+
+def test_reopened_task_still_belongs_to_its_benchmark(app, client):
+    """Editing a published task makes it a draft again, but the benchmark still holds
+    its item: it must not be possible to delete the draft or move it elsewhere."""
+    alice, bob, carol, tid = published_task(app, client)
+    step(carol, tid, "edit", **TASK | {"prompt": TASK["prompt"] + " Dry thread."})
+    assert "cannot be deleted" in step(carol, tid, "delete").text
+    assert carol.get(f"/o/{TEAM}/tasks/{tid}").status_code == 200
+    assert "keeps its benchmark and id" in step(carol, tid, "edit", **TASK | {"item_id": "other"}).text
+    assert "keeps its benchmark and id" in step(carol, tid, "edit", **TASK | {"bench_slug": "other-b"}).text
+    # once the benchmark is gone, the task is free again
+    alice.post(f"/o/{TEAM}/benchmarks/bolts-v2/delete", data={"csrf": csrf(alice, f"/o/{TEAM}")})
+    assert "Task deleted" in step(carol, tid, "delete").text
+
+
+def test_editing_keeps_every_digit_of_the_answer(app, client):
+    _, _, carol = team_of_three(app, client)
+    tid, _ = write(carol, answer="123456.789012, 0.1", units="N, mm")
+    page = carol.get(f"/o/{TEAM}/tasks/{tid}/edit").text
+    assert 'value="123456.789012, 0.1"' in page

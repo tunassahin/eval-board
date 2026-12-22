@@ -41,8 +41,9 @@
 </div>
 {% for d in bench.derived %}<p class="meta"><b>{{ d.name|replace("_", " ") }}</b>: {{ d.help }}. A large positive gap means the model scores well on familiar inputs but not on changed ones.</p>{% endfor %}
 {% else %}
-<p class="empty">No {{ "" if bench.private else "public " }}runs yet.</p>
+<p class="empty">No {{ "" if bench.private else "public " }}runs {% if older_runs %}on v{{ bench.version }} {% endif %}yet.</p>
 {% endif %}
+{% if older_runs %}<p class="meta">{{ older_runs }} run{{ "s" if older_runs > 1 }} on {{ "an earlier version" if older_runs == 1 else "earlier versions" }} of this benchmark {{ "is" if older_runs == 1 else "are" }} not ranked here: the tasks have changed since.</p>{% endif %}
 
 <h2>Tasks</h2>
 <div class="tasks">

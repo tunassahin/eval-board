@@ -24,9 +24,13 @@ def _as_numbers(got: Any) -> list[float] | None:
     for g in got:
         if isinstance(g, bool) or not isinstance(g, (int, float)):
             return None
+        try:
+            g = float(g)
+        except OverflowError:       # JSON integers can be arbitrarily long
+            return None
         if not math.isfinite(g):
             return None
-        out.append(float(g))
+        out.append(g)
     return out
 
 

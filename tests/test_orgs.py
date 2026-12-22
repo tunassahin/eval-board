@@ -4,6 +4,7 @@ import json
 import re
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import select
 
 from app.models import Invite, Submission
@@ -274,3 +275,39 @@ def test_new_tables_do_not_touch_existing_ones(app):
     assert cols == {"id", "user_id", "benchmark_slug", "benchmark_version", "model_name",
                     "notes", "is_public", "via", "overall", "scores", "results",
                     "created_at"}
+
+
+@pytest.mark.parametrize("change", [
+    {"rel_tol": -0.01}, {"rel_tol": float("nan")}, {"rel_tol": 5}, {"answer": [float("nan")]},
+    {"answer": [10 ** 400]}, {"answer": [True]}, {"prompt": 5}])
+def test_items_that_could_not_be_graded_are_rejected(client, change):
+    signup(client)
+    make_team(client)
+    spec = json.loads(json.dumps(SPEC))
+    spec["items"][0] |= change
+    r = client.put(f"/api/v1/orgs/{TEAM}/benchmarks", headers=auth(make_key(client)) | {
+        "Content-Type": "application/json"}, content=json.dumps(spec))
+    assert r.status_code == 422, r.text
+
+
+def test_derived_metric_needs_two_groups(client):
+    signup(client)
+    make_team(client)
+    r = client.put(f"/api/v1/orgs/{TEAM}/benchmarks", headers=auth(make_key(client)),
+                   json=SPEC | {"derived": [{"name": "gap", "minus": [SPEC["groups"][0]]}]})
+    assert r.status_code == 422
+
+
+def test_leaderboard_compares_runs_of_the_current_version_only(client):
+    """After a new version is published the tasks differ, so old scores are not
+    comparable. They stay visible as runs but leave the board."""
+    owner_with_benchmark(client)
+    key, h = f"o.{TEAM}.bolts", auth(make_key(client))
+    old = client.post(f"/api/v1/benchmarks/{key}/submissions", headers=h,
+                      json={"model": "m", "answers": {"m12": 91}}).json()
+    assert [r["submission"] for r in client.get(f"/api/v1/benchmarks/{key}/leaderboard", headers=h).json()] == [old["id"]]
+    client.put(f"/api/v1/orgs/{TEAM}/benchmarks", headers=h, json=SPEC | {"version": "2"})
+    assert client.get(f"/api/v1/benchmarks/{key}/leaderboard", headers=h).json() == []
+    page = client.get(f"/b/{key}").text
+    assert "1 run on an earlier version" in page
+    assert client.get(f"/s/{old['id']}").status_code == 200

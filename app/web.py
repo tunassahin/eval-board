@@ -76,7 +76,8 @@ def home(request: Request, user: CurrentUser):
 @router.get("/b/{slug}")
 def benchmark_page(request: Request, user: CurrentUser, db: DB, bench: Bench):
     return render(request, "benchmark.html", user, bench=bench,
-                  board=services.leaderboard(db, bench))
+                  board=services.leaderboard(db, bench),
+                  older_runs=services.runs_on_other_versions(db, bench))
 
 
 @router.get("/b/{slug}/prompts.jsonl")
@@ -124,8 +125,9 @@ EXAMPLE_RUN = "baseline: image-blind"
 def example_report(db: DB):
     """A real, public report to look at before signing up: the synthetic
     image-blind baseline, which shows what a perturbation gap looks like."""
-    sub = db.scalar(select(Submission).where(Submission.model_name == EXAMPLE_RUN,
-                                             Submission.is_public.is_(True))
+    sub = db.scalar(select(Submission).join(User)
+                    .where(User.username == "baselines", Submission.model_name == EXAMPLE_RUN,
+                           Submission.is_public.is_(True))
                     .order_by(Submission.id))
     if not sub:
         raise HTTPException(404, "No example report on this server yet. "
@@ -225,7 +227,7 @@ async def upload(request: Request, user: CurrentUser, db: DB,
             raise services.ServiceError("File is larger than 1 MB.")
         try:
             answers = json.loads(raw)
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             raise services.ServiceError("That file is not valid JSON.") from None
         cfg = request.app.state.settings
         sub, _ = services.submit(db, user, bench, answers, model, is_public=public,
@@ -366,7 +368,7 @@ async def upload_team_benchmark(slug: str, request: Request, user: CurrentUser, 
             raise services.ServiceError("File is larger than 1 MB.")
         try:
             spec = json.loads(raw)
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             raise services.ServiceError("That file is not valid JSON.") from None
         row, created = orgs.upload_benchmark(db, org, me, spec)
         return (f"{'Added' if created else 'Replaced'} {row.slug} v{row.version}.")
@@ -416,7 +418,7 @@ def task_form(t) -> dict[str, str]:
     """The edit form's fields for an existing task."""
     return {"bench_slug": t.bench_slug, "item_id": t.item_id, "group": t.group,
             "topic": t.topic, "prompt": t.prompt,
-            "answer": ", ".join(f"{a:g}" for a in t.answer),
+            "answer": ", ".join(f"{a:.15g}" for a in t.answer),
             "units": ", ".join(t.units) if any(t.units) else "",
             "tol_pct": f"{100 * t.rel_tol:g}", "calculation": t.calculation,
             "notes": t.notes}

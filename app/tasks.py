@@ -188,6 +188,15 @@ def _bench_row(db: Session, org: Organization, slug: str) -> OrgBenchmark | None
                                                 OrgBenchmark.slug == slug))
 
 
+def in_benchmark(db: Session, org: Organization, t: OrgTask) -> bool:
+    """Whether the task's team benchmark still contains the item published from it.
+    True for a reopened task too: its draft is a new revision of a live item."""
+    if not t.published_version:
+        return False
+    row = _bench_row(db, org, t.bench_slug)
+    return bool(row and any(i.get("id") == t.item_id for i in row.spec["items"]))
+
+
 def _check_unique(db: Session, org: Organization, data: TaskInput,
                   task: OrgTask | None) -> None:
     task_id = task.id if task else None
@@ -227,7 +236,7 @@ def update(db: Session, org: Organization, m: Membership, t: OrgTask,
         raise ServiceError("Only the author can edit a task.", 403)
     if t.status not in EDITABLE:
         raise ServiceError("Withdraw the task from review before editing it.", 409)
-    if t.status == "published" and (data.bench_slug, data.item_id) != (t.bench_slug, t.item_id):
+    if (data.bench_slug, data.item_id) != (t.bench_slug, t.item_id) and in_benchmark(db, org, t):
         raise ServiceError("A published task keeps its benchmark and id.", 409)
     _check_unique(db, org, data, t)
     if t.status == "published":
@@ -289,7 +298,7 @@ def review(db: Session, org: Organization, m: Membership, t: OrgTask,
 
 
 def delete(db: Session, org: Organization, m: Membership, t: OrgTask) -> None:
-    if t.status == "published":
+    if in_benchmark(db, org, t):
         raise ServiceError("Published tasks are part of a benchmark and cannot be deleted.", 409)
     if t.author_id != m.user_id and m.role != "owner":
         raise ServiceError("Only the author or an owner can delete a task.", 403)
