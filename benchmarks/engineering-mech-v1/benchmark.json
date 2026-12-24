@@ -3,7 +3,7 @@
   "name": "Engineering Mechanics v1",
   "version": "1.1",
   "description": "Mechanical engineering problems with answers computed from first principles: 5 text tasks (bolted joints, shafts, heat transfer, pressure vessels, vibrations) and 12 beam sketches where the values appear only in the image. Every original sketch has a perturbed twin, so a model that does not read the figure shows up as a perturbation gap.",
-  "source": "https://github.com/tunassahin/engineering-ai-evals (commit cfab222)",
+  "source": "https://github.com/tunassahin/engineering-ai-evals (commit 7a7fbd9)",
   "public_answers": true,
   "groups": [
     "text",
