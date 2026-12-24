@@ -41,3 +41,28 @@ def test_bad_spec_is_rejected(tmp_path, bench):
     (tmp_path / "benchmark.json").write_text(json.dumps(spec))
     with pytest.raises(BenchmarkError, match="missing image"):
         load(tmp_path)
+
+
+def test_the_baselines_follow_a_new_version_of_the_benchmark(tmp_path, monkeypatch):
+    """Scores of an older version are not ranked, so the demo needs its two rows again."""
+    import shutil
+
+    from sqlalchemy import func, select
+
+    from app import seed
+    from app.db import Database
+    from app.models import Submission
+
+    shutil.copytree(BENCH_DIR, tmp_path / "b")
+    spec = tmp_path / "b" / "engineering-mech-v1" / "benchmark.json"
+    monkeypatch.setenv("BENCHMARKS_DIR", str(tmp_path / "b"))
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path}/seed.db")
+    monkeypatch.setenv("SECRET_KEY", "x")
+    seed.main()
+    seed.main()                                    # a restart adds nothing
+    spec.write_text(spec.read_text().replace('"version": "1.1"', '"version": "1.2"'))
+    seed.main()
+    with Database(f"sqlite:///{tmp_path}/seed.db").sessions() as s:
+        n = dict(s.execute(select(Submission.benchmark_version, func.count()).group_by(Submission.benchmark_version)).all())
+        assert n == {"1.1": 2, "1.2": 2}
+        assert max(s.scalars(select(Submission.overall)).all()) == 1.0

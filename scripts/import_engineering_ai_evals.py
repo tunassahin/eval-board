@@ -55,7 +55,7 @@ def main(src: str) -> None:
     spec = {
         "slug": "engineering-mech-v1",
         "name": "Engineering Mechanics v1",
-        "version": "1.0",
+        "version": "1.1",         # 1.1: bolt, shaft and vessel tasks changed, see engineering-ai-evals
         "description": (
             "Mechanical engineering problems with answers computed from first "
             "principles: 5 text tasks (bolted joints, shafts, heat transfer, pressure "

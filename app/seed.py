@@ -1,4 +1,5 @@
-"""Add the two synthetic baselines to the public leaderboard (idempotent).
+"""Add the two synthetic baselines to the public leaderboard (idempotent,
+once per version of the benchmark).
 
     python -m app.seed
 
@@ -43,7 +44,8 @@ def main() -> None:
             s.commit()
         for model, fn, notes in RUNS:
             exists = s.scalar(select(Submission).where(Submission.user_id == user.id,
-                                                       Submission.model_name == model))
+                                                       Submission.model_name == model,
+                                                       Submission.benchmark_version == bench.version))
             if exists:
                 continue
             services.submit(s, user, bench, fn(bench), model, is_public=True, notes=notes,

@@ -58,7 +58,7 @@ def _err(e: services.ServiceError) -> HTTPException:
 
 class SubmissionIn(BaseModel):
     model: str = Field(..., max_length=80, examples=["my-model-2026-12"])
-    answers: dict[str, Any] = Field(..., examples=[{"bolt-torque-m12": 91.0,
+    answers: dict[str, Any] = Field(..., examples=[{"bolt-torque-m12": 88.0,
                                                     "beam-01": [9.17, 22.92]}])
     public: bool = False
     notes: str = Field("", max_length=500)

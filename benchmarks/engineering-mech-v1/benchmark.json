@@ -1,9 +1,9 @@
 {
   "slug": "engineering-mech-v1",
   "name": "Engineering Mechanics v1",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Mechanical engineering problems with answers computed from first principles: 5 text tasks (bolted joints, shafts, heat transfer, pressure vessels, vibrations) and 12 beam sketches where the values appear only in the image. Every original sketch has a perturbed twin, so a model that does not read the figure shows up as a perturbation gap.",
-  "source": "https://github.com/tunassahin/engineering-ai-evals (commit 08e44c2)",
+  "source": "https://github.com/tunassahin/engineering-ai-evals (commit cfab222)",
   "public_answers": true,
   "groups": [
     "text",
@@ -25,12 +25,12 @@
       "id": "bolt-torque-m12",
       "group": "text",
       "topic": "bolted joints",
-      "prompt": "An M12 x 1.75 class 8.8 bolt (proof strength 600 MPa) clamps a reusable joint. It is preloaded to 75 % of its proof load and tightened dry with a nut factor K = 0.20. Using the ISO tensile stress area, what tightening torque is required? Give the answer in N*m.",
+      "prompt": "An M12 x 1.75 class 8.8 bolt (proof strength 580 MPa) clamps a reusable joint. It is preloaded to 75 % of its proof load and tightened dry with a nut factor K = 0.20. Using the ISO tensile stress area, what tightening torque is required? Give the answer in N*m.",
       "units": [
         "N*m"
       ],
       "answer": [
-        91.007677
+        87.974088
       ],
       "rel_tol": 0.01
     },
@@ -38,12 +38,12 @@
       "id": "shaft-min-diameter",
       "group": "text",
       "topic": "shaft design",
-      "prompt": "A solid steel shaft transmits 7.5 kW at 960 rpm and carries a bending moment of 210 N*m at its critical section. The material yield strength is 420 MPa. Using the distortion-energy (von Mises) theory with a static safety factor of 2.5, find the minimum shaft diameter in mm.",
+      "prompt": "A solid steel shaft transmits 7.5 kW at 960 rpm and carries a bending moment of 80 N*m at its critical section. The material yield strength is 420 MPa. Using the distortion-energy (von Mises) theory with a static safety factor of 2.5, find the minimum shaft diameter in mm.",
       "units": [
         "mm"
       ],
       "answer": [
-        23.705527
+        18.405131
       ],
       "rel_tol": 0.01
     },
@@ -71,7 +71,7 @@
       "answer": [
         9.6
       ],
-      "rel_tol": 0.01
+      "rel_tol": 0.02
     },
     {
       "id": "cantilever-first-mode",
