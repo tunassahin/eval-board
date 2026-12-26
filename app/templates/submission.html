@@ -18,11 +18,11 @@
 <h2>Per task</h2>
 <p class="meta">Pass/fail only: reference answers are not shown, so a report cannot be used to fill in the next run.</p>
 <table class="results">
-  <thead><tr><th>Task</th><th>Group</th><th>Your answer</th><th>Result</th></tr></thead>
+  <thead><tr><th>Task</th><th>Group</th><th>Answer</th><th>Result</th></tr></thead>
   <tbody>
   {% for r in sub.results %}
   <tr>
-    <td><code>{{ r.id }}</code></td>
+    <td>{% set it = items.get(r.id) %}{% if it and it.image %}<a href="/b/{{ bench.slug }}/{{ it.image }}" title="Open the drawing"><code>{{ r.id }}</code></a>{% else %}<code>{{ r.id }}</code>{% endif %}</td>
     <td>{{ r.group }}</td>
     <td class="mono">{% if r.got is not none %}{{ r.got|join(", ") }}{% elif r.answered %}invalid{% else %}missing{% endif %}</td>
     <td>{% if r.correct %}<span class="pass">PASS</span>{% else %}<span class="fail">FAIL</span>{% endif %}</td>

@@ -63,6 +63,6 @@ def test_the_baselines_follow_a_new_version_of_the_benchmark(tmp_path, monkeypat
     spec.write_text(spec.read_text().replace('"version": "1.1"', '"version": "1.2"'))
     seed.main()
     with Database(f"sqlite:///{tmp_path}/seed.db").sessions() as s:
-        n = dict(s.execute(select(Submission.benchmark_version, func.count()).group_by(Submission.benchmark_version)).all())
+        n = dict(s.execute(select(Submission.benchmark_version, func.count()).where(Submission.benchmark_slug == "engineering-mech-v1").group_by(Submission.benchmark_version)).all())
         assert n == {"1.1": 2, "1.2": 2}
         assert max(s.scalars(select(Submission.overall)).all()) == 1.0
