@@ -86,6 +86,8 @@ def _numbers(text: str) -> list[float]:
 
 def parse_form(f: dict[str, str]) -> TaskInput:
     """Validate the fields of the task form (all strings)."""
+    if any("\0" in v for v in f.values()):         # PostgreSQL can't store it
+        raise ServiceError("The form contains characters that are not text.")
     bench = f.get("bench_slug", "").strip().lower()
     if not orgs.BENCH_SLUG.match(bench):
         raise ServiceError("Benchmark: 2–32 lowercase letters, digits or '-'.")

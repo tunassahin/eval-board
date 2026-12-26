@@ -88,6 +88,8 @@ def run(source: str) -> list[float]:
         tree = ast.parse(source, mode="exec")
     except SyntaxError as e:
         raise CalcError(f"line {e.lineno}: syntax error") from None
+    except (RecursionError, MemoryError, ValueError):
+        raise CalcError("Calculation is nested too deeply.") from None
     if sum(1 for _ in ast.walk(tree)) > MAX_NODES:
         raise CalcError("Calculation is too long.")
 
@@ -103,6 +105,8 @@ def run(source: str) -> list[float]:
             env[name] = _eval(stmt.value, env)
         except CalcError:
             raise
+        except RecursionError:
+            raise CalcError(f"{_line(stmt)}: nested too deeply") from None
         except (ArithmeticError, ValueError, TypeError) as e:
             raise CalcError(f"{_line(stmt)}: {e}") from None
         if isinstance(env[name], list) and name != "answer":

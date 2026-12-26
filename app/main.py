@@ -17,6 +17,7 @@ from . import api, web
 from .benchmarks import load_all
 from .config import Settings
 from .db import Database
+from .guard import Guard, Throttle
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -28,10 +29,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.db = Database(settings.database_url)
     app.state.benchmarks = load_all(settings.benchmarks_dir)
+    app.state.wrong_logins = Throttle(limit=10, window=15 * 60)      # per account
+    app.state.signups = Throttle(limit=60, window=3600)              # for the whole site
 
     app.add_middleware(SessionMiddleware, secret_key=settings.secret_key,
                        session_cookie="evalboard", same_site="lax",
                        https_only=settings.secure_cookies, max_age=14 * 24 * 3600)
+    app.add_middleware(Guard, https=settings.secure_cookies)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"),
               name="static")
     app.include_router(api.router)

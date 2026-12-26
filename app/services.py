@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+import secrets
 from datetime import timedelta
+from functools import cache
 from typing import Any
 
 from sqlalchemy import func, select
@@ -15,7 +17,7 @@ from .models import ApiKey, Submission, User, utcnow
 from .security import hash_api_key, hash_password, new_api_key, verify_password
 
 USERNAME = re.compile(r"^[A-Za-z0-9_-]{3,32}$")
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL = re.compile(r"^[^@\s\0]+@[^@\s\0]+\.[^@\s\0]+$")
 
 
 class ServiceError(Exception):
@@ -32,8 +34,8 @@ def register(db: Session, username: str, email: str, password: str) -> User:
         raise ServiceError("Username: 3–32 letters, digits, '-' or '_'.")
     if not EMAIL.match(email) or len(email) > 254:
         raise ServiceError("Please enter a valid email address.")
-    if len(password) < 10:
-        raise ServiceError("Password must be at least 10 characters.")
+    if not 10 <= len(password) <= 200:
+        raise ServiceError("Password must be 10 to 200 characters.")
     taken = db.scalar(select(User).where(
         (func.lower(User.username) == username.lower()) | (User.email == email)))
     if taken:
@@ -48,9 +50,14 @@ def authenticate(db: Session, login: str, password: str) -> User | None:
     login = login.strip()
     user = db.scalar(select(User).where(
         (User.email == login.lower()) | (func.lower(User.username) == login.lower())))
-    if user and verify_password(password, user.password_hash):
-        return user
-    return None
+    # Without an account the same work is done, so that the time doesn't tell who has one.
+    ok = verify_password(password, user.password_hash if user else _nobody())
+    return user if user and ok else None
+
+
+@cache
+def _nobody() -> str:
+    return hash_password(secrets.token_urlsafe(16))
 
 
 def create_key(db: Session, user: User, name: str) -> str:
@@ -90,6 +97,8 @@ def submit(db: Session, user: User, bench: Benchmark, answers: Any, model_name: 
            *, is_public: bool, notes: str, via: str, per_hour: int,
            max_answers: int) -> tuple[Submission, dict]:
     model_name = model_name.strip()
+    if "\0" in model_name + notes:             # PostgreSQL can't store it
+        raise ServiceError("Model name and notes must be plain text.", 422)
     if not 1 <= len(model_name) <= 80:
         raise ServiceError("Model name: 1–80 characters.", 422)
     if not isinstance(answers, dict):

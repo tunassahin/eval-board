@@ -20,6 +20,7 @@ contain dots, so the two never collide.
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 import secrets
 from datetime import timedelta
@@ -62,7 +63,7 @@ def create(db: Session, user: User, slug: str, name: str) -> Organization:
     if not ORG_SLUG.match(slug):
         raise ServiceError("Team URL: 2–24 lowercase letters, digits or '-', "
                            "starting with a letter or digit.")
-    if not 1 <= len(name) <= 80:
+    if not 1 <= len(name) <= 80 or "\0" in name:
         raise ServiceError("Team name: 1–80 characters.")
     owned = db.scalar(select(func.count()).select_from(Membership).where(
         Membership.user_id == user.id, Membership.role == "owner"))
@@ -229,6 +230,10 @@ def upload_benchmark(db: Session, org: Organization, actor: Membership,
         raise ServiceError("\"items\" must be a non-empty list.", 422)
     if len(spec["items"]) > MAX_ITEMS:
         raise ServiceError(f"At most {MAX_ITEMS} items per team benchmark.", 413)
+    try:
+        json.dumps(spec, allow_nan=False)       # NaN is no JSON, PostgreSQL refuses to store it
+    except (ValueError, RecursionError):
+        raise ServiceError("benchmark.json contains NaN or infinity, or is nested too deeply.", 422) from None
     try:
         parse(spec, None, slug=bench_key(org.slug, slug))
     except BenchmarkError as e:

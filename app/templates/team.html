@@ -23,7 +23,7 @@
     <td>v{{ b.version }}</td><td class="num">{{ b.items|length }}</td><td>{{ b.groups|join(", ") }}</td>
     {% if me.role == "owner" %}<td>
       <form method="post" action="/o/{{ org.slug }}/benchmarks/{{ b.local_slug }}/delete" class="inline"
-            onsubmit="return confirm('Delete {{ b.local_slug }}? Past runs are kept.')">
+            data-confirm="Delete {{ b.local_slug }}? Past runs are kept.">
         <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Delete</button>
       </form></td>{% endif %}
   </tr>{% endfor %}</tbody>
@@ -62,7 +62,7 @@
     <td>{% if me.role == "owner" and m.user_id != me.user_id %}
       <form method="post" action="/o/{{ org.slug }}/members/{{ m.user_id }}/role" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <select name="role" onchange="this.form.submit()" aria-label="Role of {{ m.user.username }}">
+        <select name="role" data-autosubmit aria-label="Role of {{ m.user.username }}">
           <option value="member" {{ "selected" if m.role == "member" }}>member</option>
           <option value="reviewer" {{ "selected" if m.role == "reviewer" }}>reviewer</option>
           <option value="owner" {{ "selected" if m.role == "owner" }}>owner</option>
@@ -72,11 +72,11 @@
     <td>{{ m.created_at.strftime("%Y-%m-%d") }}</td>
     <td>{% if m.user_id == me.user_id %}
       <form method="post" action="/o/{{ org.slug }}/members/{{ m.user_id }}/remove" class="inline"
-            onsubmit="return confirm('Leave {{ org.name }}?')">
+            data-confirm="Leave {{ org.name }}?">
         <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Leave</button>
       </form>{% elif me.role == "owner" %}
       <form method="post" action="/o/{{ org.slug }}/members/{{ m.user_id }}/remove" class="inline"
-            onsubmit="return confirm('Remove {{ m.user.username }}?')">
+            data-confirm="Remove {{ m.user.username }}?">
         <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger">Remove</button>
       </form>{% endif %}</td>
   </tr>{% endfor %}</tbody>

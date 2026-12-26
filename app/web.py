@@ -147,8 +147,13 @@ def register(request: Request, db: DB, username: Annotated[str, Form()],
              email: Annotated[str, Form()], password: Annotated[str, Form()],
              csrf: Annotated[str, Form()]):
     check_csrf(request, csrf)
+    signups = request.app.state.signups
+    if signups.blocked(""):
+        return render(request, "register.html", None, 429, username=username, email=email,
+                      error="Too many sign-ups right now. Please try again in an hour.")
     try:
         new = services.register(db, username, email, password)
+        signups.add("")
     except services.ServiceError as e:
         return render(request, "register.html", None, 400, error=e.message,
                       username=username, email=email)
@@ -164,8 +169,15 @@ def login_form(request: Request, user: CurrentUser):
 def login(request: Request, db: DB, login: Annotated[str, Form()],
           password: Annotated[str, Form()], csrf: Annotated[str, Form()]):
     check_csrf(request, csrf)
+    wrong, name = request.app.state.wrong_logins, login.strip().lower()[:254]
+    if wrong.blocked(name):
+        return render(request, "login.html", None, 429, login=login,
+                      error="Too many wrong passwords for this account. Try again in 15 minutes.")
     found = services.authenticate(db, login, password)
-    if not found:
+    if found:
+        wrong.clear(name)
+    else:
+        wrong.add(name)
         return render(request, "login.html", None, 400,
                       error="Wrong username/email or password.", login=login)
     return log_in(request, found)
